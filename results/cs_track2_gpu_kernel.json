@@ -1,0 +1,122 @@
+{
+  "meta": {
+    "dotnet_version": "11.0.0",
+    "os": "Ubuntu 24.04.5 LTS",
+    "cpu_count": 14,
+    "gpu": "NVIDIA GeForce RTX 4090",
+    "bs_options": 10000000,
+    "conv_shape": [
+      4096,
+      4096
+    ],
+    "rag_shape": [
+      200000,
+      768
+    ],
+    "l2_flush_mb": 256
+  },
+  "records": [
+    {
+      "track": "Track2_GPU_Kernel",
+      "workload": "2A_black_scholes_10M",
+      "language": "C#",
+      "implementation": "C# ILGPU (O2\u002BFastMath PTX)",
+      "median_ms": 0.3,
+      "mean_ms": 0.301,
+      "p95_ms": 0.301,
+      "min_ms": 0.298,
+      "cold_start_ms": 0.45,
+      "throughput_value": 33355570380.25,
+      "throughput_unit": "opts/s",
+      "peak_ram_mb": 479.2,
+      "peak_vram_mb": 882,
+      "checksum": "mean=26.67290",
+      "notes": "ILGPU O2 \u002B MathMode.Fast \u002B 256MB L2 flush"
+    },
+    {
+      "track": "Track2_GPU_Kernel",
+      "workload": "2B_conv2d_5x5_4k",
+      "language": "C#",
+      "implementation": "C# ILGPU Naive (O2\u002BFastMath)",
+      "median_ms": 4.419,
+      "mean_ms": 4.325,
+      "p95_ms": 4.462,
+      "min_ms": 4.01,
+      "cold_start_ms": 6.127,
+      "throughput_value": 3788854595.65,
+      "throughput_unit": "pix/s",
+      "peak_ram_mb": 616.4,
+      "peak_vram_mb": 770,
+      "checksum": "mean=0.50000",
+      "notes": ""
+    },
+    {
+      "track": "Track2_GPU_Kernel",
+      "workload": "2B_conv2d_5x5_4k",
+      "language": "C#",
+      "implementation": "C# ILGPU SharedMem Tiled",
+      "median_ms": 0.329,
+      "mean_ms": 0.33,
+      "p95_ms": 0.332,
+      "min_ms": 0.328,
+      "cold_start_ms": 0.596,
+      "throughput_value": 50848660795.63,
+      "throughput_unit": "pix/s",
+      "peak_ram_mb": 683.1,
+      "peak_vram_mb": 770,
+      "checksum": "mean=0.50000",
+      "notes": "16x16 block loading 20x20 SRAM halo tile \u002B Group.Barrier()"
+    },
+    {
+      "track": "Track2_GPU_Kernel",
+      "workload": "2C_gpu_rag_cosine_200kx768",
+      "language": "C#",
+      "implementation": "C# ILGPU Naive (O2\u002BFastMath)",
+      "median_ms": 73.664,
+      "mean_ms": 73.625,
+      "p95_ms": 73.876,
+      "min_ms": 73.261,
+      "cold_start_ms": 73.663,
+      "throughput_value": 86881091.01,
+      "throughput_unit": "dots/s",
+      "peak_ram_mb": 1262,
+      "peak_vram_mb": 1256,
+      "checksum": "top1_idx=3313058,top1_sum=5.1648",
+      "notes": ""
+    },
+    {
+      "track": "Track2_GPU_Kernel",
+      "workload": "2C_gpu_rag_cosine_200kx768",
+      "language": "C#",
+      "implementation": "C# ILGPU SharedMem QueryTile",
+      "median_ms": 72.297,
+      "mean_ms": 72.276,
+      "p95_ms": 72.635,
+      "min_ms": 71.849,
+      "cold_start_ms": 72.376,
+      "throughput_value": 88523850.95,
+      "throughput_unit": "dots/s",
+      "peak_ram_mb": 1262,
+      "peak_vram_mb": 1256,
+      "checksum": "top1_idx=3313058,top1_sum=5.1648",
+      "notes": "64-float query SRAM tile shared across 256 threads \u002B 256MB L2 flush"
+    },
+    {
+      "track": "Track2_GPU_Kernel",
+      "workload": "2C_gpu_rag_cosine_200kx768",
+      "language": "C#",
+      "implementation": "C# TorchSharp cuBLAS GEMM",
+      "median_ms": 0.77,
+      "mean_ms": 0.779,
+      "p95_ms": 0.779,
+      "min_ms": 0.768,
+      "cold_start_ms": 1.154,
+      "throughput_value": 8306294613.89,
+      "throughput_unit": "dots/s",
+      "peak_ram_mb": 2258,
+      "peak_vram_mb": 1760,
+      "checksum": "top1_idx=3313058,top1_sum=5.1648",
+      "notes": ""
+    }
+  ]
+}

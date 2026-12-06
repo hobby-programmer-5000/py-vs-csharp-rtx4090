@@ -1,0 +1,318 @@
+{
+  "meta": {
+    "cs_track1_cpu_aot": {
+      "dotnet_version": "11.0.0",
+      "runtime_mode": "NativeAOT",
+      "os": "Ubuntu 24.04.5 LTS",
+      "cpu_count": 14,
+      "ndjson_lines": 250000,
+      "rag_corpus": 200000,
+      "rag_dim": 768,
+      "rag_queries": 32,
+      "graph_nodes": 150000,
+      "graph_edges": 900000,
+      "pipe_chunks": 4096
+    },
+    "cs_track1_cpu_jit": {
+      "dotnet_version": "11.0.0",
+      "runtime_mode": "JIT",
+      "os": "Ubuntu 24.04.5 LTS",
+      "cpu_count": 14,
+      "ndjson_lines": 250000,
+      "rag_corpus": 200000,
+      "rag_dim": 768,
+      "rag_queries": 32,
+      "graph_nodes": 150000,
+      "graph_edges": 900000,
+      "pipe_chunks": 4096
+    },
+    "cs_track2_gpu_kernel": {
+      "dotnet_version": "11.0.0",
+      "os": "Ubuntu 24.04.5 LTS",
+      "cpu_count": 14,
+      "gpu": "NVIDIA GeForce RTX 4090",
+      "bs_options": 10000000,
+      "conv_shape": [
+        4096,
+        4096
+      ],
+      "rag_shape": [
+        200000,
+        768
+      ],
+      "l2_flush_mb": 256
+    },
+    "cs_track3_gpu_dispatch": {
+      "dotnet_version": "11.0.0",
+      "os": "Ubuntu 24.04.5 LTS",
+      "cpu_count": 14,
+      "gpu": "NVIDIA GeForce RTX 4090",
+      "steps": 10000,
+      "vector_n": 1024
+    },
+    "cs_track4_gpu_inference": {
+      "dotnet_version": "11.0.0",
+      "os": "Ubuntu 24.04.5 LTS",
+      "cpu_count": 14,
+      "e2e_images": 256
+    },
+    "cs_track5_gpu_training": {
+      "dotnet_version": "11.0.0",
+      "os": "Ubuntu 24.04.5 LTS",
+      "cpu_count": 14,
+      "conv_steps": 50,
+      "conv_batch": 128,
+      "gpt_steps": 40,
+      "gpt_batch": 32,
+      "seq_len": 256
+    },
+    "py_track1_cpu": {
+      "python_version": "3.12.3",
+      "platform": "Linux-6.8.0-149-generic-x86_64-with-glibc2.39",
+      "cpu_count": 128,
+      "ndjson_lines": 250000,
+      "rag_shape": [
+        200000,
+        768
+      ],
+      "queries": 32,
+      "graph_nodes": 150000,
+      "graph_edges": 900000,
+      "pipe_chunks": 4096
+    },
+    "py_track2_gpu_kernel": {
+      "python_version": "3.12.3",
+      "platform": "Linux-6.8.0-138-generic-x86_64-with-glibc2.39",
+      "cpu_count": 128,
+      "gpu": "NVIDIA GeForce RTX 4090",
+      "bs_options": 10000000,
+      "conv_shape": [
+        4096,
+        4096
+      ],
+      "rag_shape": [
+        200000,
+        768
+      ]
+    },
+    "py_track3_gpu_dispatch": {
+      "python_version": "3.12.3",
+      "platform": "Linux-6.8.0-138-generic-x86_64-with-glibc2.39",
+      "cpu_count": 128,
+      "gpu": "NVIDIA GeForce RTX 4090",
+      "steps": 10000,
+      "vector_n": 1024
+    },
+    "py_track4_gpu_inference": {
+      "python_version": "3.12.3",
+      "platform": "Linux-6.8.0-138-generic-x86_64-with-glibc2.39",
+      "cpu_count": 128,
+      "gpu": "NVIDIA GeForce RTX 4090",
+      "e2e_images": 256
+    },
+    "py_track5_gpu_training": {
+      "python_version": "3.12.3",
+      "platform": "Linux-6.8.0-138-generic-x86_64-with-glibc2.39",
+      "cpu_count": 128,
+      "gpu": "NVIDIA GeForce RTX 4090",
+      "conv_steps": 50,
+      "conv_batch": 128,
+      "gpt_steps": 40,
+      "gpt_batch": 32,
+      "seq_len": 256
+    }
+  },
+  "head_to_head": [
+    {
+      "track": "Track1_CPU",
+      "workload": "1A_ndjson_parse_agg",
+      "best_py_impl": "Python orjson (Rust)",
+      "best_py_ms": 269.841,
+      "best_cs_impl": "C# (JIT) Utf8JsonReader",
+      "best_cs_ms": 95.973,
+      "winner": "C#",
+      "speedup": 2.81
+    },
+    {
+      "track": "Track1_CPU",
+      "workload": "1B_regex_log_extract",
+      "best_py_impl": "Python stdlib re",
+      "best_py_ms": 94.878,
+      "best_cs_impl": "C# (JIT) GenRegex ZeroAlloc",
+      "best_cs_ms": 17.024,
+      "winner": "C#",
+      "speedup": 5.57
+    },
+    {
+      "track": "Track1_CPU",
+      "workload": "1C_rag_cosine_topk10",
+      "best_py_impl": "Python NumPy (BLAS GEMM)",
+      "best_py_ms": 32.707,
+      "best_cs_impl": "C# (JIT) CacheBlocked SIMD",
+      "best_cs_ms": 38.065,
+      "winner": "Python",
+      "speedup": 1.16
+    },
+    {
+      "track": "Track1_CPU",
+      "workload": "1D_custom_tokenizer_vocab",
+      "best_py_impl": "Python translate+split+Counter",
+      "best_py_ms": 780.497,
+      "best_cs_impl": "C# (JIT) SearchValues+Span",
+      "best_cs_ms": 247.157,
+      "winner": "C#",
+      "speedup": 3.16
+    },
+    {
+      "track": "Track1_CPU",
+      "workload": "1E_dijkstra_graph_csr",
+      "best_py_impl": "Python Numba (@njit heap)",
+      "best_py_ms": 48.44,
+      "best_cs_impl": "C# (JIT) Custom StructHeap",
+      "best_cs_ms": 41.579,
+      "winner": "C#",
+      "speedup": 1.17
+    },
+    {
+      "track": "Track1_CPU",
+      "workload": "1F_concurrency_pipeline",
+      "best_py_impl": "Python Numba (@njit prange)",
+      "best_py_ms": 1.313,
+      "best_cs_impl": "C# (NativeAOT) Parallel.For (14T)",
+      "best_cs_ms": 1.405,
+      "winner": "Python",
+      "speedup": 1.07
+    },
+    {
+      "track": "Track2_GPU_Kernel",
+      "workload": "2A_black_scholes_10M",
+      "best_py_impl": "Python CuPy RawKernel (CUDA C)",
+      "best_py_ms": 0.305,
+      "best_cs_impl": "C# ILGPU (O2+FastMath PTX)",
+      "best_cs_ms": 0.3,
+      "winner": "C#",
+      "speedup": 1.02
+    },
+    {
+      "track": "Track2_GPU_Kernel",
+      "workload": "2B_conv2d_5x5_4k",
+      "best_py_impl": "Python CuPy RawKernel (CUDA C)",
+      "best_py_ms": 0.181,
+      "best_cs_impl": "C# ILGPU SharedMem Tiled",
+      "best_cs_ms": 0.329,
+      "winner": "Python",
+      "speedup": 1.82
+    },
+    {
+      "track": "Track2_GPU_Kernel",
+      "workload": "2C_gpu_rag_cosine_200kx768",
+      "best_py_impl": "Python PyTorch cuBLAS GEMM",
+      "best_py_ms": 0.788,
+      "best_cs_impl": "C# TorchSharp cuBLAS GEMM",
+      "best_cs_ms": 0.77,
+      "winner": "C#",
+      "speedup": 1.02
+    },
+    {
+      "track": "Track3_GPU_Dispatch",
+      "workload": "3A_tiny_launch_10k_steps",
+      "best_py_impl": "Python PyTorch CUDA Graph",
+      "best_py_ms": 16.734,
+      "best_cs_impl": "C# ILGPU CUDA (10k launches)",
+      "best_cs_ms": 25.837,
+      "winner": "Python",
+      "speedup": 1.54
+    },
+    {
+      "track": "Track4_GPU_Inference",
+      "workload": "4A_vision_pure_b1_x100",
+      "best_py_impl": "Python ORT GPU (IoBinding)",
+      "best_py_ms": 41.877,
+      "best_cs_impl": "C# ORT GPU (IoBinding)",
+      "best_cs_ms": 35.988,
+      "winner": "C#",
+      "speedup": 1.16
+    },
+    {
+      "track": "Track4_GPU_Inference",
+      "workload": "4A_vision_pure_b64_x10",
+      "best_py_impl": "Python PyTorch torch.compile",
+      "best_py_ms": 52.86,
+      "best_cs_impl": "C# ORT GPU (IoBinding)",
+      "best_cs_ms": 60.331,
+      "winner": "Python",
+      "speedup": 1.14
+    },
+    {
+      "track": "Track4_GPU_Inference",
+      "workload": "4B_transformer_ort_b32_x20",
+      "best_py_impl": "Python ORT GPU (IoBinding)",
+      "best_py_ms": 49.862,
+      "best_cs_impl": "C# ORT GPU (IoBinding)",
+      "best_cs_ms": 49.481,
+      "winner": "C#",
+      "speedup": 1.01
+    },
+    {
+      "track": "Track4_GPU_Inference",
+      "workload": "4C_e2e_serving_1thread",
+      "best_py_impl": "Python NumPy + ORT GPU (1T)",
+      "best_py_ms": 311.738,
+      "best_cs_impl": "C# ArrayPool + ORT GPU (1T)",
+      "best_cs_ms": 129.264,
+      "winner": "C#",
+      "speedup": 2.41
+    },
+    {
+      "track": "Track4_GPU_Inference",
+      "workload": "4C_e2e_serving_8threads",
+      "best_py_impl": "Python NumPy + ORT GPU (8T)",
+      "best_py_ms": 128.835,
+      "best_cs_impl": "C# Parallel + ORT GPU (8T)",
+      "best_cs_ms": 40.131,
+      "winner": "C#",
+      "speedup": 3.21
+    },
+    {
+      "track": "Track5_GPU_Training",
+      "workload": "5A_convnet_dataloader_fp32",
+      "best_py_impl": "Python PyTorch Eager (FP32, 4W)",
+      "best_py_ms": 748.221,
+      "best_cs_impl": "C# TorchSharp Eager (FP32, Par)",
+      "best_cs_ms": 744.484,
+      "winner": "C#",
+      "speedup": 1.01
+    },
+    {
+      "track": "Track5_GPU_Training",
+      "workload": "5A_minigpt_eager_fp32",
+      "best_py_impl": "Python PyTorch Eager (FP32)",
+      "best_py_ms": 1238.688,
+      "best_cs_impl": "C# TorchSharp Eager (FP32)",
+      "best_cs_ms": 1251.227,
+      "winner": "Python",
+      "speedup": 1.01
+    },
+    {
+      "track": "Track5_GPU_Training",
+      "workload": "5B_convnet_fullpower",
+      "best_py_impl": "Python PyTorch compile+BF16",
+      "best_py_ms": 566.9,
+      "best_cs_impl": "C# TorchSharp (TF32+BF16)",
+      "best_cs_ms": 566.458,
+      "winner": "C#",
+      "speedup": 1.0
+    },
+    {
+      "track": "Track5_GPU_Training",
+      "workload": "5B_minigpt_fullpower",
+      "best_py_impl": "Python PyTorch compile+SDPA+BF16",
+      "best_py_ms": 455.164,
+      "best_cs_impl": "C# TorchSharp (SDPA+TF32+BF16)",
+      "best_cs_ms": 936.741,
+      "winner": "Python",
+      "speedup": 2.06
+    }
+  ],
+  "warnings": []
+}

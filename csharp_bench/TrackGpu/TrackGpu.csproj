@@ -1,0 +1,19 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <InvariantGlobalization>true</InvariantGlobalization>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="ILGPU" Version="1.5.3" />
+    <PackageReference Include="ILGPU.Algorithms" Version="1.5.3" />
+    <PackageReference Include="System.Numerics.Tensors" Version="10.0.15" />
+    <PackageReference Include="TorchSharp" Version="0.107.0" />
+
+    <!-- Pull heavy Linux CUDA 12.8 native payloads ONLY on Linux (RunPod),
+         so local Windows builds still 100% type-check all TorchSharp/ORT/ILGPU APIs in seconds. -->
+    <PackageReference Include="TorchSharp-cuda-linux" Version="0.107.0" Condition="$([MSBuild]::IsOSPlatform('Linux'))" />
+    <PackageReference Include="Microsoft.ML.OnnxRuntime.Gpu.Linux" Version="1.26.0" Condition="$([MSBuild]::IsOSPlatform('Linux'))" />
+    <PackageReference Include="Microsoft.ML.OnnxRuntime.Managed" Version="1.26.0" Condition="!$([MSBuild]::IsOSPlatform('Linux'))" />
+  </ItemGroup>
+</Project>

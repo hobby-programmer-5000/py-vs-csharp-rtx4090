@@ -1,0 +1,82 @@
+{
+  "meta": {
+    "dotnet_version": "11.0.0",
+    "os": "Ubuntu 24.04.5 LTS",
+    "cpu_count": 14,
+    "conv_steps": 50,
+    "conv_batch": 128,
+    "gpt_steps": 40,
+    "gpt_batch": 32,
+    "seq_len": 256
+  },
+  "records": [
+    {
+      "track": "Track5_GPU_Training",
+      "workload": "5A_convnet_dataloader_fp32",
+      "language": "C#",
+      "implementation": "C# TorchSharp Eager (FP32, Par)",
+      "median_ms": 744.484,
+      "mean_ms": 750.529,
+      "p95_ms": 785.948,
+      "min_ms": 731.984,
+      "cold_start_ms": 1258.927,
+      "throughput_value": 8596.56,
+      "throughput_unit": "img/s",
+      "peak_ram_mb": 1223,
+      "peak_vram_mb": 1620,
+      "checksum": "loss=0.0344",
+      "notes": "Strict FP32 (allow_tf32=false) \u002B Parallel.For CPU DataLoader \u002B NewDisposeScope"
+    },
+    {
+      "track": "Track5_GPU_Training",
+      "workload": "5A_minigpt_eager_fp32",
+      "language": "C#",
+      "implementation": "C# TorchSharp Eager (FP32)",
+      "median_ms": 1251.227,
+      "mean_ms": 1253.586,
+      "p95_ms": 1263.325,
+      "min_ms": 1248.761,
+      "cold_start_ms": 1304.347,
+      "throughput_value": 261886.91,
+      "throughput_unit": "tok/s",
+      "peak_ram_mb": 1306,
+      "peak_vram_mb": 3076,
+      "checksum": "loss=7.8598",
+      "notes": "Strict FP32 (allow_tf32=false), manual attention, NewDisposeScope"
+    },
+    {
+      "track": "Track5_GPU_Training",
+      "workload": "5B_convnet_fullpower",
+      "language": "C#",
+      "implementation": "C# TorchSharp (TF32\u002BBF16)",
+      "median_ms": 566.458,
+      "mean_ms": 572.087,
+      "p95_ms": 596.333,
+      "min_ms": 551.953,
+      "cold_start_ms": 881.278,
+      "throughput_value": 11298.27,
+      "throughput_unit": "img/s",
+      "peak_ram_mb": 1593.1,
+      "peak_vram_mb": 3086,
+      "checksum": "loss=0.0687",
+      "notes": "TF32=true \u002B Pure BF16 weights \u002B FP32 loss (no torch.compile/autocast in 0.107.0)"
+    },
+    {
+      "track": "Track5_GPU_Training",
+      "workload": "5B_minigpt_fullpower",
+      "language": "C#",
+      "implementation": "C# TorchSharp (SDPA\u002BTF32\u002BBF16)",
+      "median_ms": 936.741,
+      "mean_ms": 832.781,
+      "p95_ms": 949.101,
+      "min_ms": 668.727,
+      "cold_start_ms": 890.84,
+      "throughput_value": 349808.46,
+      "throughput_unit": "tok/s",
+      "peak_ram_mb": 1593.1,
+      "peak_vram_mb": 3104,
+      "checksum": "loss=8.0419",
+      "notes": "Native SDPA FlashAttention \u002B TF32=true \u002B Pure BF16 (no torch.compile/autocast)"
+    }
+  ]
+}

@@ -1,0 +1,46 @@
+{
+  "meta": {
+    "dotnet_version": "11.0.0",
+    "os": "Ubuntu 24.04.5 LTS",
+    "cpu_count": 14,
+    "gpu": "NVIDIA GeForce RTX 4090",
+    "steps": 10000,
+    "vector_n": 1024
+  },
+  "records": [
+    {
+      "track": "Track3_GPU_Dispatch",
+      "workload": "3A_tiny_launch_10k_steps",
+      "language": "C#",
+      "implementation": "C# ILGPU CUDA (10k launches)",
+      "median_ms": 25.837,
+      "mean_ms": 25.963,
+      "p95_ms": 26.746,
+      "min_ms": 25.423,
+      "cold_start_ms": 33.875,
+      "throughput_value": 387043.34,
+      "throughput_unit": "steps/s",
+      "peak_ram_mb": 226.2,
+      "peak_vram_mb": 388,
+      "checksum": "mean=0.99990",
+      "notes": "10k individual C# -\u003E CUDA PTX kernel launches"
+    },
+    {
+      "track": "Track3_GPU_Dispatch",
+      "workload": "3A_tiny_launch_10k_steps",
+      "language": "C#",
+      "implementation": "C# TorchSharp Eager (20k ops)",
+      "median_ms": 99.265,
+      "mean_ms": 99.369,
+      "p95_ms": 101.355,
+      "min_ms": 97.14,
+      "cold_start_ms": 151.273,
+      "throughput_value": 100740.54,
+      "throughput_unit": "steps/s",
+      "peak_ram_mb": 617.4,
+      "peak_vram_mb": 450,
+      "checksum": "mean=0.99999",
+      "notes": "10k steps of buf.mul_(0.9999).add_(0.0001) with explicit Dispose"
+    }
+  ]
+}

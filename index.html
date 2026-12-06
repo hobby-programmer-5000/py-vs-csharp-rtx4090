@@ -1,0 +1,791 @@
+<!doctype html>
+<html lang="en" data-theme="auto">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Python vs Modern C# on an RTX 4090 — 89 Benchmarks</title>
+  <meta name="description" content="89 real benchmarks across 19 workloads on RunPod RTX 4090 / AMD EPYC 75F3 comparing Python (NumPy, Numba, orjson, Triton, CuPy, ORT, PyTorch compile) and modern C# (.NET 11 JIT/NativeAOT, SIMD, ILGPU, ORT, TorchSharp).">
+  <meta name="color-scheme" content="light dark">
+  <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+  <style>
+    :root {
+      --bg: #ffffff;
+      --surface: #f6f7f9;
+      --surface-2: #eceff4;
+      --border: #d5dce6;
+      --text: #111827;
+      --muted: #4b5563;
+      --accent: #0b4a8b;
+      --cs: #0e6251;
+      --cs-soft: #e6f4f1;
+      --py: #9a4a00;
+      --py-soft: #fdf0e6;
+      --tie: #52606d;
+      --mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace;
+      --font: "Pretendard Variable", Pretendard, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    }
+    :root[data-theme="dark"] {
+      --bg: #0f1117;
+      --surface: #171b24;
+      --surface-2: #202634;
+      --border: #2e3748;
+      --text: #edf2f7;
+      --muted: #9aa5b4;
+      --accent: #7cc4fa;
+      --cs: #4fd1a5;
+      --cs-soft: #122b26;
+      --py: #f6ad55;
+      --py-soft: #2e1f10;
+      --tie: #9aa5b4;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root[data-theme="auto"] {
+        --bg: #0f1117;
+        --surface: #171b24;
+        --surface-2: #202634;
+        --border: #2e3748;
+        --text: #edf2f7;
+        --muted: #9aa5b4;
+        --accent: #7cc4fa;
+        --cs: #4fd1a5;
+        --cs-soft: #122b26;
+        --py: #f6ad55;
+        --py-soft: #2e1f10;
+        --tie: #9aa5b4;
+      }
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--font);
+      font-size: 16px;
+      line-height: 1.65;
+      -webkit-font-smoothing: antialiased;
+    }
+    a { color: var(--accent); text-underline-offset: 3px; }
+    code {
+      font-family: var(--mono);
+      font-size: 0.88em;
+      background: var(--surface-2);
+      padding: 1px 5px;
+      border-radius: 4px;
+    }
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      background: var(--bg);
+      border-bottom: 1px solid var(--border);
+    }
+    .wrap { max-width: 980px; margin: 0 auto; padding: 0 20px; }
+    .topbar-inner {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      height: 54px;
+    }
+    .brand {
+      font-weight: 800;
+      font-size: 15px;
+      text-decoration: none;
+      color: var(--text);
+      letter-spacing: -0.01em;
+    }
+    .brand span { color: var(--cs); }
+    .nav { display: flex; gap: 16px; font-size: 14px; }
+    .nav a { color: var(--muted); text-decoration: none; }
+    .nav a:hover { color: var(--text); }
+    .controls { display: flex; gap: 8px; }
+    .btn {
+      background: var(--surface);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 5px 11px;
+      font-family: var(--font);
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .btn:hover { background: var(--surface-2); }
+    main { padding: 36px 0 80px; }
+    .kicker {
+      font-family: var(--mono);
+      font-size: 12px;
+      color: var(--muted);
+      margin: 0 0 10px;
+    }
+    h1 {
+      font-size: clamp(26px, 4vw, 36px);
+      line-height: 1.2;
+      letter-spacing: -0.02em;
+      margin: 0 0 14px;
+    }
+    .lede {
+      font-size: 17px;
+      color: var(--muted);
+      margin: 0 0 24px;
+      max-width: 780px;
+    }
+    .stats {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+      gap: 12px;
+      margin: 0 0 36px;
+    }
+    .stat {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 14px 16px;
+    }
+    .stat-k { font-size: 12px; color: var(--muted); font-weight: 600; }
+    .stat-v { font-size: 24px; font-weight: 800; margin-top: 2px; font-variant-numeric: tabular-nums; }
+    .stat-s { font-size: 12px; color: var(--muted); margin-top: 2px; }
+    .stat-v.cs { color: var(--cs); }
+    .stat-v.py { color: var(--py); }
+    h2 {
+      font-size: 22px;
+      margin: 44px 0 14px;
+      padding-bottom: 6px;
+      border-bottom: 1px solid var(--border);
+      letter-spacing: -0.01em;
+    }
+    h3 { font-size: 17px; margin: 26px 0 8px; }
+    p { margin: 0 0 14px; }
+    ul { margin: 0 0 16px; padding-left: 20px; }
+    li { margin-bottom: 8px; }
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 16px;
+      margin: 18px 0 28px;
+    }
+    .tabs {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin: 14px 0 16px;
+    }
+    .tab {
+      background: var(--surface);
+      color: var(--muted);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 6px 12px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .tab[aria-pressed="true"] {
+      background: var(--text);
+      color: var(--bg);
+      border-color: var(--text);
+    }
+    .scroll { overflow-x: auto; }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13.5px;
+      font-variant-numeric: tabular-nums;
+      margin: 10px 0 22px;
+    }
+    th, td {
+      padding: 8px 10px;
+      border-bottom: 1px solid var(--border);
+      text-align: left;
+      white-space: nowrap;
+    }
+    th.num, td.num { text-align: right; }
+    th { background: var(--surface); font-weight: 700; color: var(--muted); font-size: 12px; }
+    .pill {
+      display: inline-block;
+      padding: 2px 7px;
+      border-radius: 4px;
+      font-size: 12px;
+      font-weight: 700;
+    }
+    .pill-cs { background: var(--cs-soft); color: var(--cs); }
+    .pill-py { background: var(--py-soft); color: var(--py); }
+    .pill-tie { background: var(--surface-2); color: var(--tie); }
+    .note-box {
+      background: var(--surface);
+      border-left: 3px solid var(--accent);
+      padding: 12px 16px;
+      border-radius: 0 6px 6px 0;
+      margin: 18px 0;
+      font-size: 14.5px;
+    }
+    .footnote {
+      font-size: 13.5px;
+      color: var(--muted);
+      margin-top: -10px;
+      margin-bottom: 20px;
+    }
+    pre {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 14px 16px;
+      overflow-x: auto;
+      font-family: var(--mono);
+      font-size: 13px;
+      line-height: 1.5;
+    }
+    svg { width: 100%; height: auto; display: block; }
+    footer {
+      border-top: 1px solid var(--border);
+      padding: 22px 0 40px;
+      font-size: 13px;
+      color: var(--muted);
+    }
+    [data-lang-block] { display: none; }
+    html[lang="en"] [data-lang-block="en"] { display: block; }
+    html[lang="ko"] [data-lang-block="ko"] { display: block; }
+    @media (max-width: 640px) { .nav { display: none; } }
+  </style>
+  <script>
+    try {
+      const savedTheme = localStorage.getItem("pycs_theme");
+      if (savedTheme) document.documentElement.dataset.theme = savedTheme;
+      const savedLang = localStorage.getItem("pycs_lang");
+      if (savedLang === "ko" || savedLang === "en") document.documentElement.lang = savedLang;
+    } catch (e) {}
+  </script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="wrap topbar-inner">
+      <a class="brand" href="#top">Python vs <span>C#</span> / RTX 4090</a>
+      <nav class="nav" aria-label="Sections">
+        <a href="#scoreboard" data-i18n="nav.score">Scoreboard</a>
+        <a href="#tracks" data-i18n="nav.tracks">All 89 Runs</a>
+        <a href="#notes" data-i18n="nav.notes">Findings</a>
+        <a href="#loc-vram" data-i18n="nav.loc">LoC &amp; VRAM</a>
+        <a href="#setup" data-i18n="nav.setup">Setup</a>
+      </nav>
+      <div class="controls">
+        <button class="btn" id="lang-btn" type="button">한국어</button>
+        <button class="btn" id="theme-btn" type="button">Theme</button>
+      </div>
+    </div>
+  </header>
+
+  <main id="top" class="wrap">
+    <p class="kicker">2026-12-06 · RTX 4090 (24 GB) · AMD EPYC 75F3 (14T cgroup) · .NET 11.0 · Python 3.12 · CUDA 12.8</p>
+
+    <div data-lang-block="en">
+      <h1>Python vs Modern C# on an RTX 4090: 89 Benchmarks from CPU Parsing to Transformer Training</h1>
+      <p class="lede">
+        This started as a joke after reading <a href="https://devmobasa.github.io/how-fast-is-csharp/">how-fast-is-csharp</a>: if .NET 11 runs with C and Rust on CPU data structures, should anyone rewrite PyTorch in C#? No — PyTorch already executes math in C++ and CUDA. The better question is where Python and modern C# actually pull apart when both sides use real production tools. We rented ephemeral RunPod RTX 4090 / AMD EPYC 75F3 pods (~22 minutes total, ~$0.32 combined) and timed 19 workloads across 5 tracks (89 runs total), checking every cross-language checksum.
+      </p>
+    </div>
+
+    <div data-lang-block="ko">
+      <h1>RTX 4090에서 붙어 본 Python vs 현대 C#: CPU 파싱부터 트랜스포머 학습까지 89건 실측</h1>
+      <p class="lede">
+        <a href="https://devmobasa.github.io/how-fast-is-csharp/">how-fast-is-csharp</a>를 보고 농담처럼 시작한 질문이었다. .NET 11이 CPU 자료구조에서 C·Rust와 맞붙을 정도면 파이토치를 C#으로 다시 짜야 할까? 답은 아니다. 파이토치는 이미 C++과 CUDA로 계산한다. 대신 양쪽이 실무 도구를 다 꺼내 들었을 때 정확히 어디서 갈리는지 보려고 RunPod RTX 4090 / AMD EPYC 75F3 임시 Pod를 빌려(합산 약 22분, 약 $0.32) 5개 트랙, 19개 종목, 89건 전체를 체크섬 대조와 함께 측정했다.
+      </p>
+    </div>
+
+    <div class="stats">
+      <div class="stat">
+        <div class="stat-k" data-i18n="kpi.cs">C# clear wins (&gt;5%)</div>
+        <div class="stat-v cs">7 / 19</div>
+        <div class="stat-s" data-i18n="kpi.csSub">JSON, Regex, Tokenizer, Dijkstra, B=1, E2E</div>
+      </div>
+      <div class="stat">
+        <div class="stat-k" data-i18n="kpi.py">Python clear wins (&gt;5%)</div>
+        <div class="stat-v py">6 / 19</div>
+        <div class="stat-s" data-i18n="kpi.pySub">BLAS, Numba prange, Conv2D, Graph, B=64, GPT</div>
+      </div>
+      <div class="stat">
+        <div class="stat-k" data-i18n="kpi.tie">Ties (within 2%)</div>
+        <div class="stat-v">6 / 19</div>
+        <div class="stat-s" data-i18n="kpi.tieSub">Same NVIDIA cuBLAS/cuDNN/PTX</div>
+      </div>
+      <div class="stat">
+        <div class="stat-k" data-i18n="kpi.cost">Total RunPod cost</div>
+        <div class="stat-v">~$0.32</div>
+        <div class="stat-s" data-i18n="kpi.costSub">~22 min · 89/89 checksums OK</div>
+      </div>
+    </div>
+
+    <section id="scoreboard">
+      <h2 data-i18n="sec.score">1. Head-to-Head Scoreboard (19 Workloads)</h2>
+      <div class="card">
+        <div id="h2h-chart"></div>
+      </div>
+      <div class="scroll">
+        <table id="h2h-table"></table>
+      </div>
+    </section>
+
+    <section id="tracks">
+      <h2 data-i18n="sec.tracks">2. Explore All 89 Runs by Track</h2>
+      <div class="tabs" id="track-tabs" role="group" aria-label="Benchmark tracks"></div>
+      <div id="track-detail"></div>
+    </section>
+
+    <section id="notes">
+      <div data-lang-block="en">
+        <h2>3. What the Numbers Actually Mean</h2>
+
+        <h3>Track 1 (CPU, 6 Workloads): Strings and app logic go to C#; pinned BLAS and Numba match C# on numeric loops</h3>
+        <p>Every Track 1 workload pairs both idiomatic standard C# and Span/SIMD-tuned C# against Python's standard and compiled tools, pinned to the container's exact cgroup v2 limit of 14 threads.</p>
+        <ul>
+          <li><strong>1A NDJSON (250k lines, 34.7 MB):</strong> .NET 11 JIT <code>Utf8JsonReader</code> hit <strong>95.97 ms</strong> (2.60M lines/s) and standard STJ SourceGen hit <strong>145.68 ms</strong>. Rust-backed Python <code>orjson</code> took <strong>269.84 ms</strong> (2.81× slower) because Python still builds a <code>dict</code> per line and runs the filter loop in the interpreter. Standard <code>json</code> took <strong>804.57 ms</strong>.</li>
+          <li><strong>1B Regex extraction:</strong> Plain <code>[GeneratedRegex]</code> + <code>rx.Matches</code> allocated 83,588 <code>Match</code>/<code>Group</code> objects and ran at <strong>119.52 ms</strong> (JIT) / <strong>100.47 ms</strong> (NativeAOT) — slower than Python <code>re</code> (<strong>94.88 ms</strong>). Switching to zero-alloc <code>EnumerateMatches(ReadOnlySpan&lt;char&gt;)</code> dropped it to <strong>17.02 ms</strong> (JIT) / <strong>19.71 ms</strong> (NativeAOT), <strong>5.57× faster than Python</strong>.</li>
+          <li><strong>1C RAG Cosine Top-10 (200k × 768, 32Q) &amp; the container cgroup trap:</strong> Left unpinned inside Docker/RunPod, OpenBLAS ignored the 14-vCPU cgroup quota, spawned 128 threads for the host's dual-socket EPYC, and thrashed at <strong>109.41 ms</strong>. Pinning <code>OPENBLAS_NUM_THREADS=14</code> dropped NumPy BLAS 3.3× to <strong>32.71 ms</strong> (195.7M dots/s), beating C# JIT CacheBlocked SIMD (<strong>38.06 ms</strong>, 89 LoC) by <strong>1.16×</strong> in 11 lines. Naive per-query C# <code>TensorPrimitives</code> took <strong>213.55 ms</strong> (AOT) / <strong>315.93 ms</strong> (JIT), and Numba took <strong>351.29 ms</strong> (+1.75 s compile).</li>
+          <li><strong>1D Custom tokenizer &amp; vocab count (4.75M tokens, 681k unique):</strong> Even plain C# <code>Split+Dictionary</code> (<strong>526.68 ms</strong> JIT) beat Python <code>translate+split+Counter</code> (<strong>780.50 ms</strong>) and <code>re.findall+Counter</code> (<strong>1,087.78 ms</strong>). SIMD <code>SearchValues&lt;char&gt;</code> + <code>Dictionary.GetAlternateLookup&lt;ReadOnlySpan&lt;char&gt;&gt;</code> dropped C# to <strong>247.16 ms</strong> (JIT) / <strong>286.90 ms</strong> (AOT), <strong>3.16× faster than Python</strong>.</li>
+          <li><strong>1E CSR Dijkstra (150k nodes, 900k edges):</strong> Python <code>heapq</code> took <strong>551.36 ms</strong>. Writing a manual flat binary heap inside Numba <code>@njit</code> brought Python down to <strong>48.44 ms</strong> (+534.5 ms LLVM compile, 72 LoC). C# JIT <code>Custom StructHeap</code> hit <strong>41.58 ms</strong>, and standard BCL <code>PriorityQueue</code> hit <strong>43.97 ms</strong> (JIT) / <strong>44.80 ms</strong> (AOT, 47.2 ms cold) in 36 lines.</li>
+          <li><strong>1F Multi-core &amp; async pipeline (4,096 × 8 KB FNV-1a chunks, 14T):</strong> Inside Python's own concurrency primitives, C# wins by two orders of magnitude — C# NativeAOT <code>Parallel.For</code> (<strong>1.41 ms</strong>, 1.8 ms cold) and bounded <code>Channel&lt;int&gt;+async</code> (<strong>3.76 ms</strong>) vs Python pre-warmed <code>multiprocessing</code> (<strong>170.54 ms</strong>), <code>Numba nogil+ThreadPool</code> (<strong>179.30 ms</strong> from 4,096 Python future dispatches), <code>asyncio.Queue</code> (<strong>1,478.87 ms</strong>), and GIL-contended <code>threading</code> (<strong>2,608.27 ms</strong>). Moving the entire loop into Numba <code>@njit(parallel=True)</code> + <code>prange</code> drops raw compute to <strong>1.31 ms</strong> — at the cost of a <strong>643.3 ms</strong> LLVM compile cold start and leaving Python's async/queue ecosystem behind.</li>
+        </ul>
+
+        <h3>Track 2 (Custom GPU Kernels): Pure C# PTX matches CUDA C on compute</h3>
+        <p>Every Track 2 iteration flushed a 256 MB GPU dummy buffer first to evict the RTX 4090's 72 MB L2 cache.</p>
+        <ul>
+          <li><strong>Black-Scholes (10M options):</strong> Pure C# compiled to PTX via ILGPU (<code>O2</code> + <code>MathMode.Fast</code>) hit <strong>0.30 ms</strong> (33.36B opts/s), tied with CuPy CUDA C (<strong>0.30 ms</strong>) and right ahead of Triton (<strong>0.33 ms</strong>) and <code>torch.compile</code> (<strong>0.35 ms</strong>). Eager PyTorch took <strong>5.34 ms</strong>.</li>
+          <li><strong>4K 5×5 Gaussian Conv2D:</strong> Adding a 16×16 shared-memory tile kernel (20×20 halo in SRAM) sped ILGPU up <strong>13.4×</strong> from <strong>4.42 ms</strong> to <strong>0.33 ms</strong>, edging PyTorch cuDNN (<strong>0.36 ms</strong>). CuPy CUDA C (<strong>0.18 ms</strong>) and Triton (<strong>0.21 ms</strong>) stayed fastest.</li>
+          <li><strong>GPU RAG Cosine:</strong> PyTorch (<strong>0.79 ms</strong>) and TorchSharp (<strong>0.77 ms</strong>) both call cuBLAS GEMM and tied. Hand-written Triton (<strong>20.76 ms</strong>) and ILGPU (<strong>72.30 ms</strong>) showed why you don't hand-roll GEMM.</li>
+        </ul>
+
+        <h3>Track 3 (Tiny Launches): CUDA Graphs beat everything; ILGPU beats Python eager</h3>
+        <p>Running 10,000 tiny <code>N=1024</code> steps already on the GPU: PyTorch <strong>CUDA Graph</strong> won at <strong>16.73 ms</strong> by removing host launch overhead completely. For individual host launches, C# <strong>ILGPU</strong> (<strong>25.84 ms</strong>) beat CuPy (<strong>45.43 ms</strong>), PyTorch Eager (<strong>101.61 ms</strong>), and Numba CUDA (<strong>301.54 ms</strong>). C# TorchSharp Eager (<strong>99.27 ms</strong>) tied PyTorch Eager because LibTorch's C++ dispatcher dominates both.</p>
+
+        <h3>Track 4 (GPU Inference): Pure GPU ties with IoBinding; E2E serving goes to C#</h3>
+        <ul>
+          <li><strong>Zero-copy <code>IoBinding</code> is mandatory on pure GPU:</strong> It cut Batch=64 ORT latency nearly in half for Python (<strong>119.33 ms → 60.28 ms</strong>) and by a third for C# (<strong>91.15 ms → 60.33 ms</strong>). On Batch=1, C# ORT IoBinding (<strong>35.99 ms</strong>) beat Python ORT IoBinding (<strong>41.88 ms</strong>) and ran <strong>2.81× faster than PyTorch <code>torch.compile</code></strong> (<strong>101.05 ms</strong>). On Batch=64, <code>torch.compile</code> won (<strong>52.86 ms</strong>, after a 3.66 s compile).</li>
+          <li><strong>End-to-end serving (256 raw images, CPU normalize + GPU ORT + CPU Softmax/Top-5):</strong> C# won <strong>2.41×</strong> on 1 thread (<strong>129.26 ms</strong> vs <strong>311.74 ms</strong>) and <strong>3.21×</strong> on 8 threads (<strong>40.13 ms</strong> / 6,379 req/s vs <strong>128.84 ms</strong> / 1,987 req/s) with 783 MB less host RAM.</li>
+        </ul>
+
+        <h3>Track 5 (Training): Strict FP32 Eager ties; <code>torch.compile</code> + AMP wins 2× on Transformers</h3>
+        <ul>
+          <li><strong>5A Strict FP32 (<code>allow_tf32 = false</code>):</strong> ConvNet + CPU DataLoader tied (C# <strong>744.48 ms</strong> vs Python <strong>748.22 ms</strong>). 6-layer Mini-GPT tied (Python <strong>1238.69 ms</strong> vs C# <strong>1251.23 ms</strong>).</li>
+          <li><strong>5B Full Power (<code>allow_tf32 = true</code> + SDPA on both):</strong> ConvNet tied at <strong>566.46 ms</strong> vs <strong>566.90 ms</strong> (C# cold start 0.88 s vs Python 8.26 s). On Mini-GPT, Python's <code>torch.compile</code> + SDPA + BF16 AMP + fused AdamW hit <strong>455.16 ms</strong> (719.9k tok/s) while C# TorchSharp (no compile, no AMP) ran at <strong>936.74 ms</strong> (349.8k tok/s) — <strong>2.06× slower</strong>.</li>
+        </ul>
+
+        <div class="note-box">
+          <strong>Three C# TorchSharp traps we actually hit:</strong>
+          (1) .NET GC doesn't track GPU VRAM, so missing <code>using var _ = torch.NewDisposeScope()</code> OOMs quickly.
+          (2) Writing <code>using var t = buf.mul_(alpha)</code> disposes <code>buf</code> itself on step 0 (<code>Tensor invalid -- empty handle</code>).
+          (3) Binary reflection on <code>TorchSharp.dll 0.107.0</code> confirmed no <code>torch.compile</code> and no <code>autocast</code> yet — and <code>scaled_dot_product_attention</code>'s causal flag is misspelled <code>is_casual</code> in 0.107.0.
+        </div>
+      </div>
+
+      <div data-lang-block="ko">
+        <h2>3. 숫자가 말해 주는 것</h2>
+
+        <h3>Track 1 (CPU 6종목): 문자열·앱 로직은 C#, 스레드 맞춘 BLAS와 Numba는 수치 루프에서 따라붙는다</h3>
+        <p>편법을 막으려고 6종목 모두 평범한 표준 C#과 Span·SIMD 튜닝 C#을 나란히 쟀고, 컨테이너의 cgroup v2 할당량(14스레드)에 양쪽 스레드 수를 맞췄다.</p>
+        <ul>
+          <li><strong>1A NDJSON (25만 줄, 34.7 MB):</strong> .NET 11 JIT <code>Utf8JsonReader</code>가 <strong>95.97 ms</strong>(초당 260만 줄), 일반 STJ SourceGen도 <strong>145.68 ms</strong>였다. Rust 기반 Python <code>orjson</code>은 <strong>269.84 ms</strong>(2.81배 느림)로, 파싱 후 줄마다 <code>dict</code>를 만들고 인터프리터에서 집계하는 비용이 컸다. 기본 <code>json</code>은 <strong>804.57 ms</strong>였다.</li>
+          <li><strong>1B 정규식 추출:</strong> 평범한 <code>[GeneratedRegex]</code> + <code>rx.Matches</code>는 매칭 83,588건마다 힙 객체를 만들어 JIT <strong>119.52 ms</strong>, NativeAOT <strong>100.47 ms</strong>로 Python <code>re</code>(<strong>94.88 ms</strong>)보다 느렸다. 힙 할당이 없는 <code>EnumerateMatches(ReadOnlySpan&lt;char&gt;)</code>로 바꾸자 JIT <strong>17.02 ms</strong> / NativeAOT <strong>19.71 ms</strong>로 Python보다 <strong>5.57배</strong> 빨라졌다.</li>
+          <li><strong>1C RAG 코사인 Top-10 (20만×768, 32Q)과 컨테이너 cgroup 함정:</strong> 처음 환경변수를 안 묶자 OpenBLAS가 14 vCPU cgroup 한도를 무시하고 호스트 128코어 기준으로 스레드를 띄워 <strong>109.41 ms</strong>까지 밀렸다. <code>OPENBLAS_NUM_THREADS=14</code>를 지정하자 NumPy BLAS가 <strong>32.71 ms</strong>(초당 1.96억 내적)로 3.3배 빨라지며 89줄짜리 C# CacheBlocked SIMD(<strong>38.06 ms</strong>)를 단 11줄로 <strong>1.16배</strong> 앞섰다. 일반 C# <code>TensorPrimitives</code>는 <strong>213.55 ms</strong>(AOT) / <strong>315.93 ms</strong>(JIT), Numba는 <strong>351.29 ms</strong>(+컴파일 1.75초)였다.</li>
+          <li><strong>1D 커스텀 토크나이저·어휘 집계 (475만 토큰, 고유 681k):</strong> 평범한 C# <code>Split+Dictionary</code>(<strong>526.68 ms</strong>)만 써도 Python <code>translate+split+Counter</code>(<strong>780.50 ms</strong>)와 <code>re.findall+Counter</code>(<strong>1,087.78 ms</strong>)를 앞선다. SIMD <code>SearchValues&lt;char&gt;</code> + <code>GetAlternateLookup&lt;ReadOnlySpan&lt;char&gt;&gt;</code>를 쓰면 <strong>247.16 ms</strong>(JIT) / <strong>286.90 ms</strong>(AOT)로 Python보다 <strong>3.16배</strong> 빨라진다.</li>
+          <li><strong>1E CSR 다익스트라 (15만 노드·90만 간선):</strong> Python <code>heapq</code>는 <strong>551.36 ms</strong>였다. NumPy 배열로 이진 힙을 직접 짜서 Numba <code>@njit</code>에 넣으면 <strong>48.44 ms</strong>(+LLVM 컴파일 534.5 ms, 72줄)까지 줄어든다. C# JIT <code>Custom StructHeap</code>은 <strong>41.58 ms</strong>, 표준 <code>PriorityQueue</code>도 36줄로 <strong>43.97 ms</strong>(JIT) / <strong>44.80 ms</strong>(AOT, 콜드 47.2 ms)를 냈다.</li>
+          <li><strong>1F 멀티코어·비동기 파이프라인 (4,096 × 8 KB FNV-1a, 14T):</strong> Python 기본 동시성 도구끼리 붙으면 C#이 두 자릿수~세 자릿수 앞선다. C# NativeAOT <code>Parallel.For</code>(<strong>1.41 ms</strong>, 콜드 1.8 ms)와 <code>Channel&lt;int&gt;+async</code>(<strong>3.76 ms</strong>) 대비 Python은 <code>multiprocessing</code>(<strong>170.54 ms</strong>), <code>Numba nogil+ThreadPool</code>(Future 4,096회 디스패치로 <strong>179.30 ms</strong>), <code>asyncio.Queue</code>(<strong>1,478.87 ms</strong>), GIL 경합 <code>threading</code>(<strong>2,608.27 ms</strong>) 순이었다. 루프 전체를 Numba <code>@njit(parallel=True)</code> + <code>prange</code>로 넘기면 순수 계산은 <strong>1.31 ms</strong>까지 내려오지만, 첫 LLVM 컴파일에 <strong>643.3 ms</strong>가 들고 평면 숫자 배열로 묶여 있어야 한다.</li>
+        </ul>
+
+        <h3>Track 2 (커스텀 GPU 커널): 순수 C# PTX가 연산 집약 커널에서 CUDA C와 비긴다</h3>
+        <p>RTX 4090의 72 MB L2 캐시가 결과를 부풀리지 않도록, 모든 반복 직전에 256 MB 더미 버퍼를 덮어써 L2를 비우고 쟀다.</p>
+        <ul>
+          <li><strong>Black-Scholes (1,000만 건):</strong> 순수 C#을 ILGPU(<code>O2</code> + <code>MathMode.Fast</code>)로 PTX 컴파일하니 <strong>0.30 ms</strong>(초당 333.6억 건)로 CuPy CUDA C(<strong>0.30 ms</strong>)와 동급이고 Triton(<strong>0.33 ms</strong>), <code>torch.compile</code>(<strong>0.35 ms</strong>)보다 근소하게 빨랐다. PyTorch Eager는 <strong>5.34 ms</strong>였다.</li>
+          <li><strong>4K 5×5 가우시안 Conv2D:</strong> 16×16 스레드 블록이 20×20 타일을 <code>SharedMemory</code>에 올리도록 바꾸자 ILGPU가 <strong>4.42 ms → 0.33 ms</strong>로 <strong>13.4배</strong> 빨라지며 PyTorch cuDNN(<strong>0.36 ms</strong>)을 앞섰다. 1·2위는 여전히 CuPy CUDA C(<strong>0.18 ms</strong>)와 Triton(<strong>0.21 ms</strong>)이었다.</li>
+          <li><strong>GPU RAG 코사인:</strong> PyTorch(<strong>0.79 ms</strong>)와 TorchSharp(<strong>0.77 ms</strong>) 둘 다 cuBLAS GEMM을 타서 비겼다. 직접 짠 Triton(<strong>20.76 ms</strong>)과 ILGPU(<strong>72.30 ms</strong>)는 cuBLAS를 못 따라갔다.</li>
+        </ul>
+
+        <h3>Track 3 (초소형 커널 1만 회): CUDA Graph가 1등, 개별 발사는 ILGPU가 앞선다</h3>
+        <p>GPU에 올려 둔 작은 벡터(<code>N=1024</code>)에 연산을 10,000번 쐈다. <strong>PyTorch CUDA Graph(16.73 ms)</strong>가 호스트 개입을 아예 없애서 가장 빨랐다. 그래프 없이 매번 호스트에서 쏠 때는 C# <strong>ILGPU(25.84 ms)</strong>가 CuPy(<strong>45.43 ms</strong>), PyTorch Eager(<strong>101.61 ms</strong>), Numba CUDA(<strong>301.54 ms</strong>)를 모두 이겼다. TorchSharp Eager(<strong>99.27 ms</strong>)는 LibTorch 디스패처 비중이 커서 PyTorch Eager와 비겼다.</p>
+
+        <h3>Track 4 (GPU 추론): 순수 GPU는 IoBinding으로 비기고, 실서비스 E2E에서 C#이 3.2배 벌린다</h3>
+        <ul>
+          <li><strong>순수 GPU 추론은 <code>IoBinding</code>이 핵심:</strong> GPU 메모리에 입출력을 고정하니 Batch=64에서 Python ORT는 <strong>119.33 ms → 60.28 ms</strong>, C# ORT는 <strong>91.15 ms → 60.33 ms</strong>로 줄었다. Batch=1에서는 C# ORT IoBinding(<strong>35.99 ms</strong>)이 Python ORT IoBinding(<strong>41.88 ms</strong>)보다 빠르고 PyTorch <code>torch.compile</code>(<strong>101.05 ms</strong>)보다 <strong>2.81배</strong> 빨랐다. Batch=64는 <code>torch.compile</code>(<strong>52.86 ms</strong>, 첫 컴파일 3.66초)이 1등이었다.</li>
+          <li><strong>E2E 서빙 (원본 이미지 256장, CPU 전처리 + GPU ORT + CPU 후처리):</strong> 1스레드에서 C# <strong>129.26 ms</strong> vs Python <strong>311.74 ms</strong>(<strong>2.41배</strong>), 8스레드에서 C# <strong>40.13 ms</strong>(6,379 req/s) vs Python <strong>128.84 ms</strong>(1,987 req/s)로 <strong>3.21배</strong> 벌어졌다. 호스트 RAM도 783 MB 덜 썼다.</li>
+        </ul>
+
+        <h3>Track 5 (학습): 엄격 FP32는 동급, 트랜스포머 풀파워는 Python이 2배 앞선다</h3>
+        <ul>
+          <li><strong>5A 엄격 FP32 (<code>allow_tf32 = false</code>):</strong> ConvNet + CPU DataLoader(C# <strong>744.48 ms</strong> vs Python <strong>748.22 ms</strong>)와 6층 Mini-GPT(Python <strong>1238.69 ms</strong> vs C# <strong>1251.23 ms</strong>) 모두 1% 이내로 비겼다.</li>
+          <li><strong>5B 풀파워 (<code>allow_tf32 = true</code> + 양측 SDPA):</strong> ConvNet은 <strong>566.46 ms</strong> vs <strong>566.90 ms</strong>로 비겼다(단, 콜드 스타트 C# 0.88초 vs Python 8.26초). Mini-GPT에서는 Python <code>torch.compile</code> + SDPA + BF16 AMP + fused AdamW가 <strong>455.16 ms</strong>(초당 71.99만 토큰)를 찍어, C# TorchSharp(<strong>936.74 ms</strong>, 34.98만 토큰)보다 <strong>2.06배 빨랐다</strong>.</li>
+        </ul>
+
+        <div class="note-box">
+          <strong>TorchSharp 0.107.0에서 실제로 밟은 함정 3가지:</strong>
+          (1) .NET GC가 GPU VRAM 크기를 몰라 <code>using var _ = torch.NewDisposeScope()</code>를 빼먹으면 바로 OOM이 난다.
+          (2) <code>using var t = buf.mul_(alpha)</code>처럼 쓰면 첫 바퀴에 <code>buf</code> 자체가 해제돼 죽는다.
+          (3) <code>TorchSharp.dll 0.107.0</code> 리플렉션 확인 결과 <code>torch.compile</code>과 <code>autocast</code>가 아직 없고, <code>scaled_dot_product_attention</code>의 인자 이름은 <code>is_casual</code>로 오타가 나 있다.
+        </div>
+      </div>
+    </section>
+
+    <section id="loc-vram">
+      <div data-lang-block="en">
+        <h2>4. Code Conciseness (LoC) &amp; Peak Memory / VRAM</h2>
+        <h3>Track 1 Function-Level LoC (Non-blank, Non-comment): Idiomatic C# vs Tuned C# vs Python</h3>
+        <div class="scroll">
+          <table>
+            <thead>
+              <tr><th>Workload</th><th class="num">Python Best (LoC / ms)</th><th class="num">Idiomatic C# (LoC / ms)</th><th class="num">Span/SIMD C# (LoC / ms)</th></tr>
+            </thead>
+            <tbody>
+              <tr><td>1A NDJSON</td><td class="num"><code>orjson</code>: <strong>21</strong> (269.84 ms)</td><td class="num">STJ SourceGen: <strong>33</strong> (145.68 ms)</td><td class="num"><code>Utf8JsonReader</code>: <strong>51</strong> (95.97 ms)</td></tr>
+              <tr><td>1B Regex</td><td class="num">stdlib <code>re</code>: <strong>9</strong> (94.88 ms)</td><td class="num"><code>GeneratedRegex</code>: <strong>14</strong> (100.47 ms)</td><td class="num"><code>EnumerateMatches</code>: <strong>21</strong> (17.02 ms)</td></tr>
+              <tr><td>1C RAG Top-10</td><td class="num">NumPy BLAS: <strong>11</strong> (32.71 ms)</td><td class="num"><code>TensorPrimitives</code>: <strong>41</strong> (213.55 ms)</td><td class="num">CacheBlocked: <strong>89</strong> (38.06 ms)</td></tr>
+              <tr><td>1D Tokenizer</td><td class="num"><code>translate+split</code>: <strong>5</strong> (780.50 ms)</td><td class="num"><code>Split+Dict</code>: <strong>14</strong> (526.68 ms)</td><td class="num"><code>SearchValues+Span</code>: <strong>23</strong> (247.16 ms)</td></tr>
+              <tr><td>1E Dijkstra</td><td class="num"><code>heapq</code>: <strong>30</strong> / Numba: <strong>72</strong> (48.44 ms)</td><td class="num"><code>PriorityQueue</code>: <strong>36</strong> (43.97 ms)</td><td class="num">Custom StructHeap: <strong>97</strong> (41.58 ms)</td></tr>
+              <tr><td>1F Concurrency</td><td class="num"><code>mp</code>: <strong>15</strong> / Numba <code>prange</code>: <strong>19</strong> (1.31 ms)</td><td class="num"><code>Parallel.For</code>: <strong>22</strong> (1.41 ms)</td><td class="num"><code>Channel+async</code>: <strong>44</strong> (3.76 ms)</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h3>Track 5 Training: Speed, Cold Start, Host RAM &amp; Peak VRAM</h3>
+        <div class="scroll">
+          <table>
+            <thead>
+              <tr><th>Workload</th><th>Lang</th><th>Implementation</th><th class="num">Median (ms)</th><th class="num">Cold (ms)</th><th class="num">RAM (MB)</th><th class="num">VRAM (MB)*</th></tr>
+            </thead>
+            <tbody>
+              <tr><td>5A ConvNet FP32</td><td><span class="pill pill-py">Python</span></td><td>PyTorch Eager (4W)</td><td class="num">748.22</td><td class="num">1,150.1</td><td class="num">1,447</td><td class="num">753 (alloc)</td></tr>
+              <tr><td>5A ConvNet FP32</td><td><span class="pill pill-cs">C#</span></td><td>TorchSharp Eager (Par)</td><td class="num">744.48</td><td class="num">1,258.9</td><td class="num">1,223</td><td class="num">1,620 (smi)</td></tr>
+              <tr><td>5A Mini-GPT FP32</td><td><span class="pill pill-py">Python</span></td><td>PyTorch Eager</td><td class="num">1,238.69</td><td class="num">1,394.9</td><td class="num">1,530</td><td class="num">2,171 (alloc)</td></tr>
+              <tr><td>5A Mini-GPT FP32</td><td><span class="pill pill-cs">C#</span></td><td>TorchSharp Eager</td><td class="num">1,251.23</td><td class="num">1,304.3</td><td class="num">1,306</td><td class="num">3,076 (smi)</td></tr>
+              <tr><td>5B ConvNet Full</td><td><span class="pill pill-py">Python</span></td><td>PyTorch compile+BF16</td><td class="num">566.90</td><td class="num">8,261.8</td><td class="num">1,934</td><td class="num">659 (alloc)</td></tr>
+              <tr><td>5B ConvNet Full</td><td><span class="pill pill-cs">C#</span></td><td>TorchSharp TF32+BF16</td><td class="num">566.46</td><td class="num">881.3</td><td class="num">1,593</td><td class="num">3,086 (smi)</td></tr>
+              <tr><td>5B Mini-GPT Full</td><td><span class="pill pill-py">Python</span></td><td>PyTorch compile+SDPA+BF16</td><td class="num"><strong>455.16</strong></td><td class="num">8,921.0</td><td class="num">1,987</td><td class="num"><strong>1,505 (alloc)</strong></td></tr>
+              <tr><td>5B Mini-GPT Full</td><td><span class="pill pill-cs">C#</span></td><td>TorchSharp SDPA+TF32+BF16</td><td class="num">936.74</td><td class="num">890.8</td><td class="num">1,593</td><td class="num">3,104 (smi)</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p class="footnote">*VRAM note: Python reports <code>torch.cuda.max_memory_allocated()</code> (reset per run — showing <code>torch.compile</code> + BF16 AMP cut Mini-GPT active tensor peak by 30.7%, from 2,171 MB to 1,505 MB). TorchSharp 0.107.0 lacks that API and reports process-wide <code>nvidia-smi</code> reserved memory (CUDA context + LibTorch caching allocator high-water mark from earlier runs in the same process), so raw MB columns are not directly 1:1 comparable.</p>
+
+        <h3>Bottom line</h3>
+        <p>Keep model training, custom CUDA kernels, and BLAS-heavy linear algebra in Python (and always pin <code>OPENBLAS_NUM_THREADS</code> inside containers). Use modern C# (.NET 11) around the model: multi-threaded ONNX GPU serving with CPU preprocessing (3.21× faster at 8T, 783 MB less RAM), string/JSON/tokenizer/graph pipelines (2.8–5.6× faster), GIL-free shared-memory concurrency (<code>Parallel.For</code> / <code>Channel&lt;T&gt;</code>), and single-binary NativeAOT tools with ~2 ms cold start.</p>
+      </div>
+
+      <div data-lang-block="ko">
+        <h2>4. 코드 줄 수(LoC) 및 피크 메모리·VRAM 비교</h2>
+        <h3>Track 1 함수 단위 LoC (빈 줄·주석 제외): 평범한 C# vs 튜닝 C# vs Python</h3>
+        <div class="scroll">
+          <table>
+            <thead>
+              <tr><th>종목</th><th class="num">Python 최고 (줄 수 / ms)</th><th class="num">평범한 표준 C# (줄 수 / ms)</th><th class="num">Span·SIMD C# (줄 수 / ms)</th></tr>
+            </thead>
+            <tbody>
+              <tr><td>1A NDJSON</td><td class="num"><code>orjson</code>: <strong>21줄</strong> (269.84 ms)</td><td class="num">STJ SourceGen: <strong>33줄</strong> (145.68 ms)</td><td class="num"><code>Utf8JsonReader</code>: <strong>51줄</strong> (95.97 ms)</td></tr>
+              <tr><td>1B 정규식</td><td class="num">stdlib <code>re</code>: <strong>9줄</strong> (94.88 ms)</td><td class="num"><code>GeneratedRegex</code>: <strong>14줄</strong> (100.47 ms)</td><td class="num"><code>EnumerateMatches</code>: <strong>21줄</strong> (17.02 ms)</td></tr>
+              <tr><td>1C RAG Top-10</td><td class="num">NumPy BLAS: <strong>11줄</strong> (32.71 ms)</td><td class="num"><code>TensorPrimitives</code>: <strong>41줄</strong> (213.55 ms)</td><td class="num">CacheBlocked: <strong>89줄</strong> (38.06 ms)</td></tr>
+              <tr><td>1D 토크나이저</td><td class="num"><code>translate+split</code>: <strong>5줄</strong> (780.50 ms)</td><td class="num"><code>Split+Dict</code>: <strong>14줄</strong> (526.68 ms)</td><td class="num"><code>SearchValues+Span</code>: <strong>23줄</strong> (247.16 ms)</td></tr>
+              <tr><td>1E 다익스트라</td><td class="num"><code>heapq</code>: <strong>30줄</strong> / Numba: <strong>72줄</strong> (48.44 ms)</td><td class="num"><code>PriorityQueue</code>: <strong>36줄</strong> (43.97 ms)</td><td class="num">Custom StructHeap: <strong>97줄</strong> (41.58 ms)</td></tr>
+              <tr><td>1F 동시성</td><td class="num"><code>mp</code>: <strong>15줄</strong> / Numba <code>prange</code>: <strong>19줄</strong> (1.31 ms)</td><td class="num"><code>Parallel.For</code>: <strong>22줄</strong> (1.41 ms)</td><td class="num"><code>Channel+async</code>: <strong>44줄</strong> (3.76 ms)</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h3>Track 5 학습: 속도·콜드 스타트·호스트 RAM·VRAM</h3>
+        <div class="scroll">
+          <table>
+            <thead>
+              <tr><th>종목</th><th>언어</th><th>구현</th><th class="num">중앙값 (ms)</th><th class="num">콜드 (ms)</th><th class="num">RAM (MB)</th><th class="num">VRAM (MB)*</th></tr>
+            </thead>
+            <tbody>
+              <tr><td>5A ConvNet FP32</td><td><span class="pill pill-py">Python</span></td><td>PyTorch Eager (4W)</td><td class="num">748.22</td><td class="num">1,150.1</td><td class="num">1,447</td><td class="num">753 (alloc)</td></tr>
+              <tr><td>5A ConvNet FP32</td><td><span class="pill pill-cs">C#</span></td><td>TorchSharp Eager (Par)</td><td class="num">744.48</td><td class="num">1,258.9</td><td class="num">1,223</td><td class="num">1,620 (smi)</td></tr>
+              <tr><td>5A Mini-GPT FP32</td><td><span class="pill pill-py">Python</span></td><td>PyTorch Eager</td><td class="num">1,238.69</td><td class="num">1,394.9</td><td class="num">1,530</td><td class="num">2,171 (alloc)</td></tr>
+              <tr><td>5A Mini-GPT FP32</td><td><span class="pill pill-cs">C#</span></td><td>TorchSharp Eager</td><td class="num">1,251.23</td><td class="num">1,304.3</td><td class="num">1,306</td><td class="num">3,076 (smi)</td></tr>
+              <tr><td>5B ConvNet 풀파워</td><td><span class="pill pill-py">Python</span></td><td>PyTorch compile+BF16</td><td class="num">566.90</td><td class="num">8,261.8</td><td class="num">1,934</td><td class="num">659 (alloc)</td></tr>
+              <tr><td>5B ConvNet 풀파워</td><td><span class="pill pill-cs">C#</span></td><td>TorchSharp TF32+BF16</td><td class="num">566.46</td><td class="num">881.3</td><td class="num">1,593</td><td class="num">3,086 (smi)</td></tr>
+              <tr><td>5B Mini-GPT 풀파워</td><td><span class="pill pill-py">Python</span></td><td>PyTorch compile+SDPA+BF16</td><td class="num"><strong>455.16</strong></td><td class="num">8,921.0</td><td class="num">1,987</td><td class="num"><strong>1,505 (alloc)</strong></td></tr>
+              <tr><td>5B Mini-GPT 풀파워</td><td><span class="pill pill-cs">C#</span></td><td>TorchSharp SDPA+TF32+BF16</td><td class="num">936.74</td><td class="num">890.8</td><td class="num">1,593</td><td class="num">3,104 (smi)</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p class="footnote">*VRAM 참고: Python은 종목마다 초기화한 <code>torch.cuda.max_memory_allocated()</code>(실제 활성 텐서 피크 — <code>torch.compile</code> + BF16 AMP로 Mini-GPT 피크가 2,171 MB → 1,505 MB로 30.7% 감소)를 찍었고, TorchSharp 0.107.0은 해당 API가 없어 프로세스 전체 <code>nvidia-smi</code> 예약 VRAM(CUDA 컨텍스트 + 같은 프로세스 이전 실행의 LibTorch 캐시 풀 포함)을 찍었다. 두 열의 절대 MB를 1:1로 직접 비교하기보다 Python 쪽 그래프 퓨전·AMP의 31% 메모리 절감에 초점을 맞춰야 한다.</p>
+
+        <h3>결론</h3>
+        <p>모델 학습, 커스텀 CUDA 커널, BLAS 중심 선형대수는 Python에 두는 게 맞다(단, 컨테이너에서는 <code>OPENBLAS_NUM_THREADS</code>를 꼭 묶어야 한다). 대신 모델 바깥 — CPU 전·후처리가 섞인 멀티스레드 ONNX GPU 서빙(8스레드 3.21배, RAM 783 MB 절약), 문자열·JSON·토크나이저·그래프 CPU 파이프라인(2.8~5.6배), GIL·pickle IPC 없는 공유 메모리 동시성(<code>Parallel.For</code>·<code>Channel&lt;T&gt;</code>), 2 ms 콜드 스타트의 단일 NativeAOT 바이너리 — 에서는 현대 C#(.NET 11)이 분명한 이점을 낸다.</p>
+      </div>
+    </section>
+
+    <section id="setup">
+      <h2 data-i18n="sec.setup">5. Environment &amp; Reproduction</h2>
+      <div class="card">
+        <p><strong>GPU:</strong> <code>NVIDIA GeForce RTX 4090</code> (24 GB VRAM), Driver <code>595.112.07</code>, CUDA <code>12.8.93</code></p>
+        <p><strong>CPU &amp; OS:</strong> <code>AMD EPYC 75F3</code> (14 container threads under cgroup v2 / 62 GB RAM), Ubuntu 24.04 — RunPod Secure Cloud <code>US-NC-1</code> (Pod 1 Tracks 2–5: ~13 min @ <code>$0.90/hr</code> ≈ <code>$0.19</code>; Pod 2 Track 1 1A–1F: ~9 min @ <code>$0.89/hr</code> ≈ <code>$0.13</code>; total <code>~$0.32</code>)</p>
+        <p><strong>Python:</strong> <code>3.12.3</code> · PyTorch <code>2.8.0+cu128</code> · Triton <code>3.4.0</code> · CuPy <code>14.2.0</code> · NumPy <code>2.5.4</code> · Numba <code>0.68.1</code> · orjson <code>3.13.0</code> · onnxruntime-gpu <code>1.26.0</code> (<code>OPENBLAS/OMP/NUMBA_NUM_THREADS=14</code>)</p>
+        <p style="margin-bottom:0"><strong>C#:</strong> .NET SDK <code>11.0.100</code> (Runtime <code>11.0.0</code>, JIT + NativeAOT <code>IlcInstructionSet=native</code>) · <code>System.Numerics.Tensors 10.0.15</code> · <code>ILGPU 1.5.3</code> · <code>Microsoft.ML.OnnxRuntime.Gpu.Linux 1.26.0</code> · <code>TorchSharp-cuda-linux 0.107.0</code> (LibTorch <code>2.10.0</code>)</p>
+      </div>
+      <pre><code>bash setup.sh       # installs .NET 11 SDK, clang, Python GPU deps, builds JIT + NativeAOT + TrackGpu
+bash run_all.sh     # auto-sets cgroup thread limits, generates inputs/ONNX, runs all 89 timings, verifies checksums</code></pre>
+    </section>
+  </main>
+
+  <footer class="wrap">
+    <span data-i18n="footer.raw">Raw JSON timings:</span> <a href="results/summary.json">summary.json</a> · <a href="results/report.md">report.md</a> · <a href="docs/benchmark_research_audit.html">methodology audit</a> · <a href="README.md">README (EN)</a> · <a href="README.ko.md">README (KO)</a>
+  </footer>
+
+  <script>
+    const RECORDS = [{"track":"Track1_CPU","workload":"1A_ndjson_parse_agg","language":"C#","implementation":"C# (NativeAOT) STJ SourceGen","median_ms":216.718,"mean_ms":219.696,"p95_ms":231.498,"min_ms":214.819,"cold_start_ms":224.399,"throughput_value":1153572.31,"throughput_unit":"lines/s","peak_ram_mb":117,"peak_vram_mb":0,"checksum":"cnt=97156,bytes=3188677883,lat=14433094.34","notes":""},{"track":"Track1_CPU","workload":"1A_ndjson_parse_agg","language":"C#","implementation":"C# (NativeAOT) Utf8JsonReader","median_ms":118.392,"mean_ms":122.326,"p95_ms":134.741,"min_ms":117.254,"cold_start_ms":117.436,"throughput_value":2111636.3,"throughput_unit":"lines/s","peak_ram_mb":117,"peak_vram_mb":0,"checksum":"cnt=97156,bytes=3188677883,lat=14433094.34","notes":"Zero-alloc ReadOnlySpan<byte> UTF-8 reader"},{"track":"Track1_CPU","workload":"1B_regex_log_extract","language":"C#","implementation":"C# (NativeAOT) GeneratedRegex","median_ms":100.475,"mean_ms":100.778,"p95_ms":148.41,"min_ms":50.374,"cold_start_ms":128.198,"throughput_value":2488191.05,"throughput_unit":"lines/s","peak_ram_mb":419,"peak_vram_mb":0,"checksum":"cnt=83588,bytes=2744381571,xor=361003","notes":""},{"track":"Track1_CPU","workload":"1B_regex_log_extract","language":"C#","implementation":"C# (NativeAOT) GenRegex ZeroAlloc","median_ms":19.707,"mean_ms":19.683,"p95_ms":19.851,"min_ms":19.507,"cold_start_ms":46.971,"throughput_value":12686105.16,"throughput_unit":"lines/s","peak_ram_mb":419,"peak_vram_mb":0,"checksum":"cnt=83588,bytes=2744381571,xor=361003","notes":"ValueMatch EnumerateMatches(ReadOnlySpan<char>)"},{"track":"Track1_CPU","workload":"1C_rag_cosine_topk10","language":"C#","implementation":"C# (NativeAOT) TensorPrimitives","median_ms":213.55,"mean_ms":212.449,"p95_ms":240.051,"min_ms":181.635,"cold_start_ms":171.762,"throughput_value":29969548.13,"throughput_unit":"dots/s","peak_ram_mb":974.4,"peak_vram_mb":0,"checksum":"idx=31852355,score=47.1320","notes":""},{"track":"Track1_CPU","workload":"1C_rag_cosine_topk10","language":"C#","implementation":"C# (NativeAOT) CacheBlocked SIMD","median_ms":42.406,"mean_ms":42.443,"p95_ms":45.613,"min_ms":39.646,"cold_start_ms":52.795,"throughput_value":150922751.13,"throughput_unit":"dots/s","peak_ram_mb":974.4,"peak_vram_mb":0,"checksum":"idx=31852355,score=47.1320","notes":"256-vector L2 cache blocking across all queries"},{"track":"Track1_CPU","workload":"1D_custom_tokenizer_vocab","language":"C#","implementation":"C# (NativeAOT) Split+Dictionary","median_ms":554.152,"mean_ms":540.6,"p95_ms":576.902,"min_ms":491.507,"cold_start_ms":666.683,"throughput_value":62.58,"throughput_unit":"MB/s","peak_ram_mb":1407.4,"peak_vram_mb":0,"checksum":"toks=4750000,vocab=681747,top=250000","notes":"Standard idiomatic string.Split + Dictionary<string, int>"},{"track":"Track1_CPU","workload":"1D_custom_tokenizer_vocab","language":"C#","implementation":"C# (NativeAOT) SearchValues+Span","median_ms":286.902,"mean_ms":276.958,"p95_ms":293.157,"min_ms":234.72,"cold_start_ms":321.876,"throughput_value":120.87,"throughput_unit":"MB/s","peak_ram_mb":1417.9,"peak_vram_mb":0,"checksum":"toks=4750000,vocab=681747,top=250000","notes":"SIMD SearchValues<char> + Dictionary.GetAlternateLookup<ReadOnlySpan<char>>"},{"track":"Track1_CPU","workload":"1E_dijkstra_graph_csr","language":"C#","implementation":"C# (NativeAOT) PriorityQueue","median_ms":44.796,"mean_ms":44.774,"p95_ms":45.075,"min_ms":44.285,"cold_start_ms":47.172,"throughput_value":20091034.71,"throughput_unit":"edges/s","peak_ram_mb":1417.9,"peak_vram_mb":0,"checksum":"reach=150000,sum=7578280.84","notes":"Standard BCL PriorityQueue<int, double>"},{"track":"Track1_CPU","workload":"1E_dijkstra_graph_csr","language":"C#","implementation":"C# (NativeAOT) Custom StructHeap","median_ms":48.305,"mean_ms":48.209,"p95_ms":48.543,"min_ms":47.664,"cold_start_ms":48.221,"throughput_value":18631727.35,"throughput_unit":"edges/s","peak_ram_mb":1423.3,"peak_vram_mb":0,"checksum":"reach=150000,sum=7578280.84","notes":"Flat struct binary heap over CSR arrays"},{"track":"Track1_CPU","workload":"1F_concurrency_pipeline","language":"C#","implementation":"C# (NativeAOT) Parallel.For (14T)","median_ms":1.405,"mean_ms":1.397,"p95_ms":1.424,"min_ms":1.339,"cold_start_ms":1.785,"throughput_value":2915095.01,"throughput_unit":"chunks/s","peak_ram_mb":1455.3,"peak_vram_mb":0,"checksum":"cnt=4096,xor=28e63dd2b18bb31d","notes":""},{"track":"Track1_CPU","workload":"1F_concurrency_pipeline","language":"C#","implementation":"C# (NativeAOT) Channel+async (14W)","median_ms":3.759,"mean_ms":3.839,"p95_ms":4.306,"min_ms":3.526,"cold_start_ms":4.898,"throughput_value":1089680.49,"throughput_unit":"chunks/s","peak_ram_mb":1455.3,"peak_vram_mb":0,"checksum":"cnt=4096,xor=28e63dd2b18bb31d","notes":"Bounded Channel<int> + multi-consumer async/await"},{"track":"Track1_CPU","workload":"1A_ndjson_parse_agg","language":"C#","implementation":"C# (JIT) STJ SourceGen","median_ms":145.675,"mean_ms":146.965,"p95_ms":151.276,"min_ms":145.08,"cold_start_ms":465.738,"throughput_value":1716151.32,"throughput_unit":"lines/s","peak_ram_mb":149.8,"peak_vram_mb":0,"checksum":"cnt=97156,bytes=3188677883,lat=14433094.34","notes":""},{"track":"Track1_CPU","workload":"1A_ndjson_parse_agg","language":"C#","implementation":"C# (JIT) Utf8JsonReader","median_ms":95.973,"mean_ms":96.415,"p95_ms":98.004,"min_ms":95.339,"cold_start_ms":109.613,"throughput_value":2604891.15,"throughput_unit":"lines/s","peak_ram_mb":149.9,"peak_vram_mb":0,"checksum":"cnt=97156,bytes=3188677883,lat=14433094.34","notes":"Zero-alloc ReadOnlySpan<byte> UTF-8 reader"},{"track":"Track1_CPU","workload":"1B_regex_log_extract","language":"C#","implementation":"C# (JIT) GeneratedRegex","median_ms":119.523,"mean_ms":98.558,"p95_ms":149.638,"min_ms":42.312,"cold_start_ms":317.545,"throughput_value":2091638.88,"throughput_unit":"lines/s","peak_ram_mb":548.7,"peak_vram_mb":0,"checksum":"cnt=83588,bytes=2744381571,xor=361003","notes":""},{"track":"Track1_CPU","workload":"1B_regex_log_extract","language":"C#","implementation":"C# (JIT) GenRegex ZeroAlloc","median_ms":17.024,"mean_ms":17.03,"p95_ms":17.079,"min_ms":16.985,"cold_start_ms":26.691,"throughput_value":14684977.86,"throughput_unit":"lines/s","peak_ram_mb":548.7,"peak_vram_mb":0,"checksum":"cnt=83588,bytes=2744381571,xor=361003","notes":"ValueMatch EnumerateMatches(ReadOnlySpan<char>)"},{"track":"Track1_CPU","workload":"1C_rag_cosine_topk10","language":"C#","implementation":"C# (JIT) TensorPrimitives","median_ms":315.925,"mean_ms":287.671,"p95_ms":319.157,"min_ms":223.554,"cold_start_ms":555.261,"throughput_value":20257966.21,"throughput_unit":"dots/s","peak_ram_mb":1117.9,"peak_vram_mb":0,"checksum":"idx=31852355,score=47.1320","notes":""},{"track":"Track1_CPU","workload":"1C_rag_cosine_topk10","language":"C#","implementation":"C# (JIT) CacheBlocked SIMD","median_ms":38.065,"mean_ms":39.026,"p95_ms":41.365,"min_ms":37.738,"cold_start_ms":57.377,"throughput_value":168135222.75,"throughput_unit":"dots/s","peak_ram_mb":1119.8,"peak_vram_mb":0,"checksum":"idx=31852355,score=47.1320","notes":"256-vector L2 cache blocking across all queries"},{"track":"Track1_CPU","workload":"1D_custom_tokenizer_vocab","language":"C#","implementation":"C# (JIT) Split+Dictionary","median_ms":526.681,"mean_ms":537.132,"p95_ms":583.478,"min_ms":511.687,"cold_start_ms":690.638,"throughput_value":65.84,"throughput_unit":"MB/s","peak_ram_mb":1533.7,"peak_vram_mb":0,"checksum":"toks=4750000,vocab=681747,top=250000","notes":"Standard idiomatic string.Split + Dictionary<string, int>"},{"track":"Track1_CPU","workload":"1D_custom_tokenizer_vocab","language":"C#","implementation":"C# (JIT) SearchValues+Span","median_ms":247.157,"mean_ms":252.76,"p95_ms":275.073,"min_ms":229.333,"cold_start_ms":278.034,"throughput_value":140.31,"throughput_unit":"MB/s","peak_ram_mb":1533.7,"peak_vram_mb":0,"checksum":"toks=4750000,vocab=681747,top=250000","notes":"SIMD SearchValues<char> + Dictionary.GetAlternateLookup<ReadOnlySpan<char>>"},{"track":"Track1_CPU","workload":"1E_dijkstra_graph_csr","language":"C#","implementation":"C# (JIT) PriorityQueue","median_ms":43.968,"mean_ms":44.108,"p95_ms":45.26,"min_ms":43.112,"cold_start_ms":200.243,"throughput_value":20469432.31,"throughput_unit":"edges/s","peak_ram_mb":1533.7,"peak_vram_mb":0,"checksum":"reach=150000,sum=7578280.84","notes":"Standard BCL PriorityQueue<int, double>"},{"track":"Track1_CPU","workload":"1E_dijkstra_graph_csr","language":"C#","implementation":"C# (JIT) Custom StructHeap","median_ms":41.579,"mean_ms":41.621,"p95_ms":42.086,"min_ms":41.197,"cold_start_ms":49.198,"throughput_value":21645386.05,"throughput_unit":"edges/s","peak_ram_mb":1533.7,"peak_vram_mb":0,"checksum":"reach=150000,sum=7578280.84","notes":"Flat struct binary heap over CSR arrays"},{"track":"Track1_CPU","workload":"1F_concurrency_pipeline","language":"C#","implementation":"C# (JIT) Parallel.For (14T)","median_ms":2.812,"mean_ms":2.862,"p95_ms":3.012,"min_ms":2.762,"cold_start_ms":10.96,"throughput_value":1456769.93,"throughput_unit":"chunks/s","peak_ram_mb":1533.7,"peak_vram_mb":0,"checksum":"cnt=4096,xor=28e63dd2b18bb31d","notes":""},{"track":"Track1_CPU","workload":"1F_concurrency_pipeline","language":"C#","implementation":"C# (JIT) Channel+async (14W)","median_ms":15.14,"mean_ms":15.152,"p95_ms":19.323,"min_ms":10.648,"cold_start_ms":22.746,"throughput_value":270538.04,"throughput_unit":"chunks/s","peak_ram_mb":1533.7,"peak_vram_mb":0,"checksum":"cnt=4096,xor=28e63dd2b18bb31d","notes":"Bounded Channel<int> + multi-consumer async/await"},{"track":"Track2_GPU_Kernel","workload":"2A_black_scholes_10M","language":"C#","implementation":"C# ILGPU (O2+FastMath PTX)","median_ms":0.3,"mean_ms":0.301,"p95_ms":0.301,"min_ms":0.298,"cold_start_ms":0.45,"throughput_value":33355570380.25,"throughput_unit":"opts/s","peak_ram_mb":479.2,"peak_vram_mb":882,"checksum":"mean=26.67290","notes":"ILGPU O2 + MathMode.Fast + 256MB L2 flush"},{"track":"Track2_GPU_Kernel","workload":"2B_conv2d_5x5_4k","language":"C#","implementation":"C# ILGPU Naive (O2+FastMath)","median_ms":4.419,"mean_ms":4.325,"p95_ms":4.462,"min_ms":4.01,"cold_start_ms":6.127,"throughput_value":3788854595.65,"throughput_unit":"pix/s","peak_ram_mb":616.4,"peak_vram_mb":770,"checksum":"mean=0.50000","notes":""},{"track":"Track2_GPU_Kernel","workload":"2B_conv2d_5x5_4k","language":"C#","implementation":"C# ILGPU SharedMem Tiled","median_ms":0.329,"mean_ms":0.33,"p95_ms":0.332,"min_ms":0.328,"cold_start_ms":0.596,"throughput_value":50848660795.63,"throughput_unit":"pix/s","peak_ram_mb":683.1,"peak_vram_mb":770,"checksum":"mean=0.50000","notes":"16x16 block loading 20x20 SRAM halo tile + Group.Barrier()"},{"track":"Track2_GPU_Kernel","workload":"2C_gpu_rag_cosine_200kx768","language":"C#","implementation":"C# ILGPU Naive (O2+FastMath)","median_ms":73.664,"mean_ms":73.625,"p95_ms":73.876,"min_ms":73.261,"cold_start_ms":73.663,"throughput_value":86881091.01,"throughput_unit":"dots/s","peak_ram_mb":1262,"peak_vram_mb":1256,"checksum":"top1_idx=3313058,top1_sum=5.1648","notes":""},{"track":"Track2_GPU_Kernel","workload":"2C_gpu_rag_cosine_200kx768","language":"C#","implementation":"C# ILGPU SharedMem QueryTile","median_ms":72.297,"mean_ms":72.276,"p95_ms":72.635,"min_ms":71.849,"cold_start_ms":72.376,"throughput_value":88523850.95,"throughput_unit":"dots/s","peak_ram_mb":1262,"peak_vram_mb":1256,"checksum":"top1_idx=3313058,top1_sum=5.1648","notes":"64-float query SRAM tile shared across 256 threads + 256MB L2 flush"},{"track":"Track2_GPU_Kernel","workload":"2C_gpu_rag_cosine_200kx768","language":"C#","implementation":"C# TorchSharp cuBLAS GEMM","median_ms":0.77,"mean_ms":0.779,"p95_ms":0.779,"min_ms":0.768,"cold_start_ms":1.154,"throughput_value":8306294613.89,"throughput_unit":"dots/s","peak_ram_mb":2258,"peak_vram_mb":1760,"checksum":"top1_idx=3313058,top1_sum=5.1648","notes":""},{"track":"Track3_GPU_Dispatch","workload":"3A_tiny_launch_10k_steps","language":"C#","implementation":"C# ILGPU CUDA (10k launches)","median_ms":25.837,"mean_ms":25.963,"p95_ms":26.746,"min_ms":25.423,"cold_start_ms":33.875,"throughput_value":387043.34,"throughput_unit":"steps/s","peak_ram_mb":226.2,"peak_vram_mb":388,"checksum":"mean=0.99990","notes":"10k individual C# -> CUDA PTX kernel launches"},{"track":"Track3_GPU_Dispatch","workload":"3A_tiny_launch_10k_steps","language":"C#","implementation":"C# TorchSharp Eager (20k ops)","median_ms":99.265,"mean_ms":99.369,"p95_ms":101.355,"min_ms":97.14,"cold_start_ms":151.273,"throughput_value":100740.54,"throughput_unit":"steps/s","peak_ram_mb":617.4,"peak_vram_mb":450,"checksum":"mean=0.99999","notes":"10k steps of buf.mul_(0.9999).add_(0.0001) with explicit Dispose"},{"track":"Track4_GPU_Inference","workload":"4A_vision_pure_b1_x100","language":"C#","implementation":"C# ORT GPU (HostCopy)","median_ms":49.285,"mean_ms":49.384,"p95_ms":50.321,"min_ms":49.12,"cold_start_ms":292.266,"throughput_value":2029.02,"throughput_unit":"img/s","peak_ram_mb":962.1,"peak_vram_mb":826,"checksum":"top1=940,sum=-6.640","notes":""},{"track":"Track4_GPU_Inference","workload":"4A_vision_pure_b1_x100","language":"C#","implementation":"C# ORT GPU (IoBinding)","median_ms":35.988,"mean_ms":36.161,"p95_ms":38.496,"min_ms":34.571,"cold_start_ms":37.038,"throughput_value":2778.7,"throughput_unit":"img/s","peak_ram_mb":963.4,"peak_vram_mb":826,"checksum":"top1=940,sum=-6.640","notes":"Zero-copy GPU-resident OrtIoBinding via CUDA device pointer"},{"track":"Track4_GPU_Inference","workload":"4A_vision_pure_b64_x10","language":"C#","implementation":"C# ORT GPU (HostCopy)","median_ms":91.147,"mean_ms":90.817,"p95_ms":95.736,"min_ms":85.765,"cold_start_ms":120.088,"throughput_value":7021.62,"throughput_unit":"img/s","peak_ram_mb":993.6,"peak_vram_mb":1402,"checksum":"top1_0=940,mean=-0.00672","notes":""},{"track":"Track4_GPU_Inference","workload":"4A_vision_pure_b64_x10","language":"C#","implementation":"C# ORT GPU (IoBinding)","median_ms":60.331,"mean_ms":60.357,"p95_ms":60.555,"min_ms":60.25,"cold_start_ms":60.309,"throughput_value":10608.14,"throughput_unit":"img/s","peak_ram_mb":993.8,"peak_vram_mb":1440,"checksum":"top1_0=940,mean=-0.00672","notes":"Zero-copy GPU-resident OrtIoBinding via CUDA device pointer"},{"track":"Track4_GPU_Inference","workload":"4B_transformer_ort_b32_x20","language":"C#","implementation":"C# ORT GPU (HostCopy)","median_ms":76.774,"mean_ms":77,"p95_ms":78.302,"min_ms":76.582,"cold_start_ms":170.997,"throughput_value":8336.19,"throughput_unit":"seq/s","peak_ram_mb":1138.3,"peak_vram_mb":1680,"checksum":"mean=-0.00000","notes":""},{"track":"Track4_GPU_Inference","workload":"4B_transformer_ort_b32_x20","language":"C#","implementation":"C# ORT GPU (IoBinding)","median_ms":49.481,"mean_ms":49.574,"p95_ms":49.858,"min_ms":49.389,"cold_start_ms":49.859,"throughput_value":12934.32,"throughput_unit":"seq/s","peak_ram_mb":1138.5,"peak_vram_mb":1686,"checksum":"mean=-0.00000","notes":"Zero-copy GPU-resident OrtIoBinding via CUDA device pointer"},{"track":"Track4_GPU_Inference","workload":"4C_e2e_serving_1thread","language":"C#","implementation":"C# ArrayPool + ORT GPU (1T)","median_ms":129.264,"mean_ms":129.551,"p95_ms":130.397,"min_ms":129.195,"cold_start_ms":164.873,"throughput_value":1980.44,"throughput_unit":"req/s","peak_ram_mb":1133.8,"peak_vram_mb":1408,"checksum":"idx=240640,prob=0.3850","notes":"Zero-alloc ArrayPool<float> + Span CPU preprocess + ORT CUDA"},{"track":"Track4_GPU_Inference","workload":"4C_e2e_serving_8threads","language":"C#","implementation":"C# Parallel + ORT GPU (8T)","median_ms":40.131,"mean_ms":41.823,"p95_ms":49.424,"min_ms":39.27,"cold_start_ms":91.722,"throughput_value":6379.04,"throughput_unit":"req/s","peak_ram_mb":1144.1,"peak_vram_mb":1552,"checksum":"idx=240640,prob=0.3850","notes":"True 8-thread concurrent CPU preprocess + thread-safe ORT CUDA Run"},{"track":"Track5_GPU_Training","workload":"5A_convnet_dataloader_fp32","language":"C#","implementation":"C# TorchSharp Eager (FP32, Par)","median_ms":744.484,"mean_ms":750.529,"p95_ms":785.948,"min_ms":731.984,"cold_start_ms":1258.927,"throughput_value":8596.56,"throughput_unit":"img/s","peak_ram_mb":1223,"peak_vram_mb":1620,"checksum":"loss=0.0344","notes":"Strict FP32 (allow_tf32=false) + Parallel.For CPU DataLoader + NewDisposeScope"},{"track":"Track5_GPU_Training","workload":"5A_minigpt_eager_fp32","language":"C#","implementation":"C# TorchSharp Eager (FP32)","median_ms":1251.227,"mean_ms":1253.586,"p95_ms":1263.325,"min_ms":1248.761,"cold_start_ms":1304.347,"throughput_value":261886.91,"throughput_unit":"tok/s","peak_ram_mb":1306,"peak_vram_mb":3076,"checksum":"loss=7.8598","notes":"Strict FP32 (allow_tf32=false), manual attention, NewDisposeScope"},{"track":"Track5_GPU_Training","workload":"5B_convnet_fullpower","language":"C#","implementation":"C# TorchSharp (TF32+BF16)","median_ms":566.458,"mean_ms":572.087,"p95_ms":596.333,"min_ms":551.953,"cold_start_ms":881.278,"throughput_value":11298.27,"throughput_unit":"img/s","peak_ram_mb":1593.1,"peak_vram_mb":3086,"checksum":"loss=0.0687","notes":"TF32=true + Pure BF16 weights + FP32 loss (no torch.compile/autocast in 0.107.0)"},{"track":"Track5_GPU_Training","workload":"5B_minigpt_fullpower","language":"C#","implementation":"C# TorchSharp (SDPA+TF32+BF16)","median_ms":936.741,"mean_ms":832.781,"p95_ms":949.101,"min_ms":668.727,"cold_start_ms":890.84,"throughput_value":349808.46,"throughput_unit":"tok/s","peak_ram_mb":1593.1,"peak_vram_mb":3104,"checksum":"loss=8.0419","notes":"Native SDPA FlashAttention + TF32=true + Pure BF16 (no torch.compile/autocast)"},{"track":"Track1_CPU","workload":"1A_ndjson_parse_agg","language":"Python","implementation":"Python stdlib json","median_ms":804.573,"mean_ms":800.624,"p95_ms":808.541,"min_ms":785.369,"cold_start_ms":786.172,"throughput_value":310724.01,"throughput_unit":"lines/s","peak_ram_mb":214.8,"peak_vram_mb":0.0,"checksum":"cnt=97156,bytes=3188677883,lat=14433094.34","notes":"","extra":{}},{"track":"Track1_CPU","workload":"1A_ndjson_parse_agg","language":"Python","implementation":"Python orjson (Rust)","median_ms":269.841,"mean_ms":270.037,"p95_ms":271.617,"min_ms":269.122,"cold_start_ms":269.418,"throughput_value":926471.13,"throughput_unit":"lines/s","peak_ram_mb":214.8,"peak_vram_mb":0.0,"checksum":"cnt=97156,bytes=3188677883,lat=14433094.34","notes":"","extra":{}},{"track":"Track1_CPU","workload":"1B_regex_log_extract","language":"Python","implementation":"Python stdlib re","median_ms":94.878,"mean_ms":96.743,"p95_ms":100.458,"min_ms":94.497,"cold_start_ms":107.26,"throughput_value":2634962.99,"throughput_unit":"lines/s","peak_ram_mb":214.8,"peak_vram_mb":0.0,"checksum":"cnt=83588,bytes=2744381571,xor=361003","notes":"","extra":{}},{"track":"Track1_CPU","workload":"1C_rag_cosine_topk10","language":"Python","implementation":"Python NumPy (BLAS GEMM)","median_ms":32.707,"mean_ms":33.634,"p95_ms":38.809,"min_ms":31.864,"cold_start_ms":35.989,"throughput_value":195678244.87,"throughput_unit":"dots/s","peak_ram_mb":1370.3,"peak_vram_mb":0.0,"checksum":"idx=31852355,score=47.1320","notes":"","extra":{}},{"track":"Track1_CPU","workload":"1C_rag_cosine_topk10","language":"Python","implementation":"Python Numba (@njit parallel)","median_ms":351.285,"mean_ms":348.622,"p95_ms":385.494,"min_ms":310.177,"cold_start_ms":1750.033,"throughput_value":18218815.88,"throughput_unit":"dots/s","peak_ram_mb":1418.3,"peak_vram_mb":0.0,"checksum":"idx=31852355,score=47.1320","notes":"cold_start_ms includes LLVM JIT compilation","extra":{}},{"track":"Track1_CPU","workload":"1D_custom_tokenizer_vocab","language":"Python","implementation":"Python re.findall + Counter","median_ms":1087.78,"mean_ms":1086.742,"p95_ms":1093.513,"min_ms":1077.399,"cold_start_ms":1099.232,"throughput_value":31.88,"throughput_unit":"MB/s","peak_ram_mb":1705.3,"peak_vram_mb":0.0,"checksum":"toks=4750000,vocab=681747,top=250000","notes":"","extra":{}},{"track":"Track1_CPU","workload":"1D_custom_tokenizer_vocab","language":"Python","implementation":"Python translate+split+Counter","median_ms":780.497,"mean_ms":782.341,"p95_ms":794.667,"min_ms":775.168,"cold_start_ms":778.95,"throughput_value":44.43,"throughput_unit":"MB/s","peak_ram_mb":1739.9,"peak_vram_mb":0.0,"checksum":"toks=4750000,vocab=681747,top=250000","notes":"","extra":{}},{"track":"Track1_CPU","workload":"1E_dijkstra_graph_csr","language":"Python","implementation":"Python stdlib heapq","median_ms":551.358,"mean_ms":554.979,"p95_ms":574.657,"min_ms":542.545,"cold_start_ms":529.535,"throughput_value":1632334.61,"throughput_unit":"edges/s","peak_ram_mb":1739.9,"peak_vram_mb":0.0,"checksum":"reach=150000,sum=7578280.84","notes":"","extra":{}},{"track":"Track1_CPU","workload":"1E_dijkstra_graph_csr","language":"Python","implementation":"Python Numba (@njit heap)","median_ms":48.44,"mean_ms":48.422,"p95_ms":48.571,"min_ms":48.269,"cold_start_ms":534.477,"throughput_value":18579865.25,"throughput_unit":"edges/s","peak_ram_mb":1739.9,"peak_vram_mb":0.0,"checksum":"reach=150000,sum=7578280.84","notes":"cold_start_ms includes LLVM JIT compilation","extra":{}},{"track":"Track1_CPU","workload":"1F_concurrency_pipeline","language":"Python","implementation":"Python threading (14T, GIL)","median_ms":2608.268,"mean_ms":2673.138,"p95_ms":3002.206,"min_ms":2473.81,"cold_start_ms":2386.99,"throughput_value":1570.39,"throughput_unit":"chunks/s","peak_ram_mb":1739.9,"peak_vram_mb":0.0,"checksum":"cnt=4096,xor=28e63dd2b18bb31d","notes":"","extra":{}},{"track":"Track1_CPU","workload":"1F_concurrency_pipeline","language":"Python","implementation":"Python multiprocessing (14P)","median_ms":170.539,"mean_ms":170.192,"p95_ms":173.056,"min_ms":166.634,"cold_start_ms":256.252,"throughput_value":24017.91,"throughput_unit":"chunks/s","peak_ram_mb":1739.9,"peak_vram_mb":0.0,"checksum":"cnt=4096,xor=28e63dd2b18bb31d","notes":"Pre-warmed reused ProcessPoolExecutor (measures steady-state IPC + multi-core)","extra":{}},{"track":"Track1_CPU","workload":"1F_concurrency_pipeline","language":"Python","implementation":"Python asyncio.Queue (14W)","median_ms":1478.868,"mean_ms":1478.52,"p95_ms":1501.848,"min_ms":1454.497,"cold_start_ms":1505.16,"throughput_value":2769.69,"throughput_unit":"chunks/s","peak_ram_mb":1739.9,"peak_vram_mb":0.0,"checksum":"cnt=4096,xor=28e63dd2b18bb31d","notes":"","extra":{}},{"track":"Track1_CPU","workload":"1F_concurrency_pipeline","language":"Python","implementation":"Python Numba nogil+Pool (14T)","median_ms":179.302,"mean_ms":161.261,"p95_ms":199.83,"min_ms":77.538,"cold_start_ms":298.069,"throughput_value":22844.11,"throughput_unit":"chunks/s","peak_ram_mb":1739.9,"peak_vram_mb":0.0,"checksum":"cnt=4096,xor=28e63dd2b18bb31d","notes":"Reused ThreadPoolExecutor calling @njit(nogil=True) per chunk (measures Python future dispatch overhead)","extra":{}},{"track":"Track1_CPU","workload":"1F_concurrency_pipeline","language":"Python","implementation":"Python Numba (@njit prange)","median_ms":1.313,"mean_ms":1.313,"p95_ms":1.318,"min_ms":1.308,"cold_start_ms":643.282,"throughput_value":3118756.14,"throughput_unit":"chunks/s","peak_ram_mb":1739.9,"peak_vram_mb":0.0,"checksum":"cnt=4096,xor=28e63dd2b18bb31d","notes":"Full native parallel loop via Numba @njit(parallel=True) + prange","extra":{}},{"track":"Track2_GPU_Kernel","workload":"2A_black_scholes_10M","language":"Python","implementation":"Python PyTorch Eager CUDA","median_ms":5.341,"mean_ms":5.366,"p95_ms":5.354,"min_ms":5.335,"cold_start_ms":5.309,"throughput_value":1872255206.76,"throughput_unit":"opts/s","peak_ram_mb":1197.1,"peak_vram_mb":952.2,"checksum":"mean=26.67290","notes":"","extra":{"wall_median_ms":5.357,"timing_source":"cuda.Event"}},{"track":"Track2_GPU_Kernel","workload":"2A_black_scholes_10M","language":"Python","implementation":"Python PyTorch torch.compile","median_ms":0.348,"mean_ms":0.349,"p95_ms":0.354,"min_ms":0.346,"cold_start_ms":0.342,"throughput_value":28722426581.52,"throughput_unit":"opts/s","peak_ram_mb":1337.8,"peak_vram_mb":523.0,"checksum":"mean=26.67290","notes":"Steady-state after compile; L2 flushed + cuda.Event","extra":{"wall_median_ms":0.363,"timing_source":"cuda.Event"}},{"track":"Track2_GPU_Kernel","workload":"2A_black_scholes_10M","language":"Python","implementation":"Python Triton Custom Kernel","median_ms":0.326,"mean_ms":0.326,"p95_ms":0.332,"min_ms":0.324,"cold_start_ms":0.314,"throughput_value":30709512019.38,"throughput_unit":"opts/s","peak_ram_mb":1346.0,"peak_vram_mb":484.9,"checksum":"mean=26.67290","notes":"","extra":{"wall_median_ms":0.341,"timing_source":"cuda.Event"}},{"track":"Track2_GPU_Kernel","workload":"2A_black_scholes_10M","language":"Python","implementation":"Python Numba CUDA Kernel","median_ms":1.686,"mean_ms":1.691,"p95_ms":1.703,"min_ms":1.684,"cold_start_ms":1.729,"throughput_value":5930765546.84,"throughput_unit":"opts/s","peak_ram_mb":1437.7,"peak_vram_mb":0.0,"checksum":"mean=26.67290","notes":"","extra":{}},{"track":"Track2_GPU_Kernel","workload":"2A_black_scholes_10M","language":"Python","implementation":"Python CuPy RawKernel (CUDA C)","median_ms":0.305,"mean_ms":0.312,"p95_ms":0.314,"min_ms":0.305,"cold_start_ms":0.274,"throughput_value":32758752610.42,"throughput_unit":"opts/s","peak_ram_mb":1599.0,"peak_vram_mb":0.0,"checksum":"mean=26.67290","notes":"Compiled with --use_fast_math; 256MB L2 flush","extra":{}},{"track":"Track2_GPU_Kernel","workload":"2B_conv2d_5x5_4k","language":"Python","implementation":"Python PyTorch F.conv2d (cuDNN)","median_ms":0.362,"mean_ms":0.363,"p95_ms":0.366,"min_ms":0.36,"cold_start_ms":0.859,"throughput_value":46192135985.63,"throughput_unit":"pix/s","peak_ram_mb":1743.8,"peak_vram_mb":740.9,"checksum":"mean=0.50000","notes":"","extra":{"wall_median_ms":0.376,"timing_source":"cuda.Event"}},{"track":"Track2_GPU_Kernel","workload":"2B_conv2d_5x5_4k","language":"Python","implementation":"Python Triton Custom Kernel","median_ms":0.212,"mean_ms":0.212,"p95_ms":0.214,"min_ms":0.21,"cold_start_ms":0.204,"throughput_value":78995242812.33,"throughput_unit":"pix/s","peak_ram_mb":1753.8,"peak_vram_mb":676.9,"checksum":"mean=0.50000","notes":"","extra":{"wall_median_ms":0.225,"timing_source":"cuda.Event"}},{"track":"Track2_GPU_Kernel","workload":"2B_conv2d_5x5_4k","language":"Python","implementation":"Python Numba CUDA Kernel","median_ms":1.565,"mean_ms":1.566,"p95_ms":1.572,"min_ms":1.562,"cold_start_ms":1.67,"throughput_value":10701991883.14,"throughput_unit":"pix/s","peak_ram_mb":1831.5,"peak_vram_mb":0.0,"checksum":"mean=0.50000","notes":"","extra":{}},{"track":"Track2_GPU_Kernel","workload":"2B_conv2d_5x5_4k","language":"Python","implementation":"Python CuPy RawKernel (CUDA C)","median_ms":0.181,"mean_ms":0.181,"p95_ms":0.182,"min_ms":0.18,"cold_start_ms":0.161,"throughput_value":92484330577.52,"throughput_unit":"pix/s","peak_ram_mb":1831.5,"peak_vram_mb":0.0,"checksum":"mean=0.50000","notes":"","extra":{}},{"track":"Track2_GPU_Kernel","workload":"2C_gpu_rag_cosine_200kx768","language":"Python","implementation":"Python PyTorch cuBLAS GEMM","median_ms":0.788,"mean_ms":0.788,"p95_ms":0.792,"min_ms":0.783,"cold_start_ms":0.856,"throughput_value":8116883283.58,"throughput_unit":"dots/s","peak_ram_mb":2938.1,"peak_vram_mb":1319.9,"checksum":"top1_idx=3313058,top1_sum=5.1648","notes":"","extra":{"wall_median_ms":0.803,"timing_source":"cuda.Event"}},{"track":"Track2_GPU_Kernel","workload":"2C_gpu_rag_cosine_200kx768","language":"Python","implementation":"Python Triton Custom Kernel","median_ms":20.76,"mean_ms":20.766,"p95_ms":20.769,"min_ms":20.755,"cold_start_ms":20.735,"throughput_value":308291816.67,"throughput_unit":"dots/s","peak_ram_mb":2938.1,"peak_vram_mb":1319.9,"checksum":"top1_idx=3313058,top1_sum=5.1648","notes":"","extra":{"wall_median_ms":20.776,"timing_source":"cuda.Event"}},{"track":"Track3_GPU_Dispatch","workload":"3A_tiny_launch_10k_steps","language":"Python","implementation":"Python PyTorch Eager (20k ops)","median_ms":101.615,"mean_ms":100.191,"p95_ms":101.773,"min_ms":92.074,"cold_start_ms":134.51,"throughput_value":98410.44,"throughput_unit":"steps/s","peak_ram_mb":816.0,"peak_vram_mb":0.0,"checksum":"mean=0.99999","notes":"10k steps of x = x*0.9999 + 0.0001 on N=1024 GPU vector","extra":{}},{"track":"Track3_GPU_Dispatch","workload":"3A_tiny_launch_10k_steps","language":"Python","implementation":"Python PyTorch CUDA Graph","median_ms":16.734,"mean_ms":16.737,"p95_ms":16.749,"min_ms":16.731,"cold_start_ms":18.875,"throughput_value":597582.89,"throughput_unit":"steps/s","peak_ram_mb":977.0,"peak_vram_mb":0.0,"checksum":"mean=0.99999","notes":"Eliminates per-op Python host launch overhead via CUDA Graph replay","extra":{}},{"track":"Track3_GPU_Dispatch","workload":"3A_tiny_launch_10k_steps","language":"Python","implementation":"Python CuPy RawKernel (10k)","median_ms":45.431,"mean_ms":45.226,"p95_ms":45.608,"min_ms":44.014,"cold_start_ms":212.959,"throughput_value":220116.09,"throughput_unit":"steps/s","peak_ram_mb":1059.3,"peak_vram_mb":0.0,"checksum":"mean=0.99990","notes":"","extra":{}},{"track":"Track3_GPU_Dispatch","workload":"3A_tiny_launch_10k_steps","language":"Python","implementation":"Python Numba CUDA (10k)","median_ms":301.537,"mean_ms":299.795,"p95_ms":307.78,"min_ms":287.416,"cold_start_ms":446.976,"throughput_value":33163.44,"throughput_unit":"steps/s","peak_ram_mb":1125.4,"peak_vram_mb":0.0,"checksum":"mean=0.99990","notes":"","extra":{}},{"track":"Track4_GPU_Inference","workload":"4A_vision_pure_b1_x100","language":"Python","implementation":"Python ORT GPU (HostCopy)","median_ms":50.493,"mean_ms":51.25,"p95_ms":53.31,"min_ms":49.962,"cold_start_ms":379.759,"throughput_value":1980.48,"throughput_unit":"img/s","peak_ram_mb":1218.8,"peak_vram_mb":0.0,"checksum":"top1=940,sum=-6.640","notes":"","extra":{}},{"track":"Track4_GPU_Inference","workload":"4A_vision_pure_b1_x100","language":"Python","implementation":"Python ORT GPU (IoBinding)","median_ms":41.877,"mean_ms":41.203,"p95_ms":42.695,"min_ms":35.138,"cold_start_ms":34.247,"throughput_value":2387.92,"throughput_unit":"img/s","peak_ram_mb":1220.8,"peak_vram_mb":0.0,"checksum":"top1=940,sum=-6.640","notes":"Zero-copy GPU-resident IoBinding (eliminates PCIe H2D/D2H per call)","extra":{}},{"track":"Track4_GPU_Inference","workload":"4A_vision_pure_b64_x10","language":"Python","implementation":"Python ORT GPU (HostCopy)","median_ms":119.328,"mean_ms":113.458,"p95_ms":130.384,"min_ms":91.8,"cold_start_ms":125.801,"throughput_value":5363.35,"throughput_unit":"img/s","peak_ram_mb":1247.8,"peak_vram_mb":0.0,"checksum":"top1_0=940,mean=-0.00672","notes":"","extra":{}},{"track":"Track4_GPU_Inference","workload":"4A_vision_pure_b64_x10","language":"Python","implementation":"Python ORT GPU (IoBinding)","median_ms":60.278,"mean_ms":60.304,"p95_ms":60.613,"min_ms":60.124,"cold_start_ms":60.167,"throughput_value":10617.55,"throughput_unit":"img/s","peak_ram_mb":1247.8,"peak_vram_mb":0.0,"checksum":"top1_0=940,mean=-0.00672","notes":"Zero-copy GPU-resident IoBinding","extra":{}},{"track":"Track4_GPU_Inference","workload":"4A_vision_pure_b1_x100","language":"Python","implementation":"Python PyTorch Eager (CUDA)","median_ms":126.436,"mean_ms":125.276,"p95_ms":128.021,"min_ms":116.75,"cold_start_ms":225.034,"throughput_value":790.91,"throughput_unit":"img/s","peak_ram_mb":1345.8,"peak_vram_mb":66.0,"checksum":"top1=940,sum=-6.640","notes":"","extra":{}},{"track":"Track4_GPU_Inference","workload":"4A_vision_pure_b64_x10","language":"Python","implementation":"Python PyTorch Eager (CUDA)","median_ms":64.069,"mean_ms":64.092,"p95_ms":64.321,"min_ms":63.971,"cold_start_ms":87.016,"throughput_value":9989.23,"throughput_unit":"img/s","peak_ram_mb":1368.8,"peak_vram_mb":452.1,"checksum":"top1_0=940,mean=-0.00672","notes":"","extra":{}},{"track":"Track4_GPU_Inference","workload":"4A_vision_pure_b1_x100","language":"Python","implementation":"Python PyTorch torch.compile","median_ms":101.051,"mean_ms":101.259,"p95_ms":108.243,"min_ms":94.75,"cold_start_ms":3936.545,"throughput_value":989.6,"throughput_unit":"img/s","peak_ram_mb":1592.0,"peak_vram_mb":138.0,"checksum":"top1=940,sum=-6.640","notes":"","extra":{}},{"track":"Track4_GPU_Inference","workload":"4A_vision_pure_b64_x10","language":"Python","implementation":"Python PyTorch torch.compile","median_ms":52.86,"mean_ms":52.882,"p95_ms":53.023,"min_ms":52.703,"cold_start_ms":3664.279,"throughput_value":12107.48,"throughput_unit":"img/s","peak_ram_mb":1860.6,"peak_vram_mb":376.9,"checksum":"top1_0=940,mean=-0.00672","notes":"","extra":{}},{"track":"Track4_GPU_Inference","workload":"4B_transformer_ort_b32_x20","language":"Python","implementation":"Python ORT GPU (HostCopy)","median_ms":76.692,"mean_ms":76.706,"p95_ms":76.841,"min_ms":76.633,"cold_start_ms":98.307,"throughput_value":8345.03,"throughput_unit":"seq/s","peak_ram_mb":1902.8,"peak_vram_mb":0.0,"checksum":"mean=-0.00000","notes":"","extra":{}},{"track":"Track4_GPU_Inference","workload":"4B_transformer_ort_b32_x20","language":"Python","implementation":"Python ORT GPU (IoBinding)","median_ms":49.862,"mean_ms":49.912,"p95_ms":50.242,"min_ms":49.837,"cold_start_ms":49.859,"throughput_value":12835.41,"throughput_unit":"seq/s","peak_ram_mb":1902.8,"peak_vram_mb":0.0,"checksum":"mean=-0.00000","notes":"Zero-copy GPU-resident IoBinding","extra":{}},{"track":"Track4_GPU_Inference","workload":"4C_e2e_serving_1thread","language":"Python","implementation":"Python NumPy + ORT GPU (1T)","median_ms":311.738,"mean_ms":309.424,"p95_ms":316.741,"min_ms":302.047,"cold_start_ms":339.936,"throughput_value":821.2,"throughput_unit":"req/s","peak_ram_mb":1906.8,"peak_vram_mb":0.0,"checksum":"idx=240640,prob=0.3850","notes":"","extra":{}},{"track":"Track4_GPU_Inference","workload":"4C_e2e_serving_8threads","language":"Python","implementation":"Python NumPy + ORT GPU (8T)","median_ms":128.835,"mean_ms":127.38,"p95_ms":130.631,"min_ms":123.252,"cold_start_ms":161.943,"throughput_value":1987.04,"throughput_unit":"req/s","peak_ram_mb":1926.8,"peak_vram_mb":0.0,"checksum":"idx=240640,prob=0.3850","notes":"","extra":{}},{"track":"Track5_GPU_Training","workload":"5A_convnet_dataloader_fp32","language":"Python","implementation":"Python PyTorch Eager (FP32, 4W)","median_ms":748.221,"mean_ms":756.242,"p95_ms":799.308,"min_ms":736.593,"cold_start_ms":1150.131,"throughput_value":8553.62,"throughput_unit":"img/s","peak_ram_mb":1447.0,"peak_vram_mb":753.3,"checksum":"loss=0.1371","notes":"Strict FP32 (allow_tf32=False) + real CPU uint8->float32 + flip DataLoader","extra":{}},{"track":"Track5_GPU_Training","workload":"5A_minigpt_eager_fp32","language":"Python","implementation":"Python PyTorch Eager (FP32)","median_ms":1238.688,"mean_ms":1238.791,"p95_ms":1240.132,"min_ms":1237.416,"cold_start_ms":1394.891,"throughput_value":264537.98,"throughput_unit":"tok/s","peak_ram_mb":1530.0,"peak_vram_mb":2170.5,"checksum":"loss=8.0389","notes":"Strict FP32 (allow_tf32=False), manual attention","extra":{}},{"track":"Track5_GPU_Training","workload":"5B_convnet_fullpower","language":"Python","implementation":"Python PyTorch compile+BF16","median_ms":566.9,"mean_ms":560.138,"p95_ms":588.347,"min_ms":522.099,"cold_start_ms":8261.759,"throughput_value":11289.47,"throughput_unit":"img/s","peak_ram_mb":1934.3,"peak_vram_mb":658.5,"checksum":"loss=0.1567","notes":"TF32=True + torch.compile + BF16 AMP + fused AdamW","extra":{}},{"track":"Track5_GPU_Training","workload":"5B_minigpt_fullpower","language":"Python","implementation":"Python PyTorch compile+SDPA+BF16","median_ms":455.164,"mean_ms":457.63,"p95_ms":466.696,"min_ms":454.286,"cold_start_ms":8920.95,"throughput_value":719916.71,"throughput_unit":"tok/s","peak_ram_mb":1986.5,"peak_vram_mb":1505.1,"checksum":"loss=8.0388","notes":"TF32=True + SDPA FlashAttention + torch.compile + BF16 AMP + fused AdamW","extra":{}}];
+
+    const I18N = {
+      en: {
+        "nav.score": "Scoreboard",
+        "nav.tracks": "All 89 Runs",
+        "nav.notes": "Findings",
+        "nav.loc": "LoC & VRAM",
+        "nav.setup": "Setup",
+        "kpi.cs": "C# clear wins (>5%)",
+        "kpi.csSub": "JSON, Regex, Tokenizer, Dijkstra, B=1, E2E",
+        "kpi.py": "Python clear wins (>5%)",
+        "kpi.pySub": "BLAS, Numba prange, Conv2D, Graph, B=64, GPT",
+        "kpi.tie": "Ties (within 2%)",
+        "kpi.tieSub": "Same NVIDIA cuBLAS/cuDNN/PTX",
+        "kpi.cost": "Total RunPod cost",
+        "kpi.costSub": "~22 min · 89/89 checksums OK",
+        "sec.score": "1. Head-to-Head Scoreboard (19 Workloads)",
+        "sec.tracks": "2. Explore All 89 Runs by Track",
+        "sec.setup": "5. Environment & Reproduction",
+        "footer.raw": "Raw JSON timings:",
+        "chart.title": "Best Python vs Best C# per Workload (log2 speedup; within 2% = tie)",
+        "chart.py": "Python faster",
+        "chart.cs": "C# faster",
+        "th.track": "Track", "th.work": "Workload", "th.py": "Best Python", "th.cs": "Best C#", "th.res": "Result",
+        "th.rank": "#", "th.lang": "Lang", "th.impl": "Implementation", "th.med": "Median (ms)",
+        "th.rel": "Rel.", "th.p95": "P95", "th.cold": "Cold (ms)", "th.tput": "Throughput", "th.ram": "RAM (MB)", "th.vram": "VRAM (MB)",
+        "tie": "Tie",
+        "langToggle": "한국어",
+        "themeToggle": "Theme"
+      },
+      ko: {
+        "nav.score": "요약표",
+        "nav.tracks": "89건 전체",
+        "nav.notes": "분석",
+        "nav.loc": "LoC·VRAM",
+        "nav.setup": "환경",
+        "kpi.cs": "C# 확실한 승 (>5%)",
+        "kpi.csSub": "JSON·정규식·토크나이저·다익스트라·B=1·E2E",
+        "kpi.py": "Python 확실한 승 (>5%)",
+        "kpi.pySub": "BLAS·Numba prange·Conv2D·Graph·B=64·GPT",
+        "kpi.tie": "비김 (2% 이내)",
+        "kpi.tieSub": "같은 cuBLAS/cuDNN/PTX 호출",
+        "kpi.cost": "총 RunPod 실비용",
+        "kpi.costSub": "약 22분 · 체크섬 89/89 일치",
+        "sec.score": "1. 한눈에 보는 19개 종목 대결표",
+        "sec.tracks": "2. 트랙별 89건 전체 결과",
+        "sec.setup": "5. 측정 환경 및 재현 방법",
+        "footer.raw": "원본 JSON 결과:",
+        "chart.title": "종목별 최고 기록 비교 (log2 배율 · 2% 이내는 비김 표기)",
+        "chart.py": "Python 빠름",
+        "chart.cs": "C# 빠름",
+        "th.track": "트랙", "th.work": "종목", "th.py": "Python 최고", "th.cs": "C# 최고", "th.res": "결과",
+        "th.rank": "순위", "th.lang": "언어", "th.impl": "구현", "th.med": "중앙값 (ms)",
+        "th.rel": "배율", "th.p95": "P95", "th.cold": "콜드 (ms)", "th.tput": "처리량", "th.ram": "RAM (MB)", "th.vram": "VRAM (MB)",
+        "tie": "비김",
+        "langToggle": "English",
+        "themeToggle": "테마"
+      }
+    };
+
+    const TRACK_LABELS = {
+      Track1_CPU: { en: "T1: CPU (1A–1F)", ko: "T1: CPU (1A–1F)" },
+      Track2_GPU_Kernel: { en: "T2: GPU Kernels", ko: "T2: GPU 커널" },
+      Track3_GPU_Dispatch: { en: "T3: GPU Dispatch", ko: "T3: GPU 디스패치" },
+      Track4_GPU_Inference: { en: "T4: GPU Inference", ko: "T4: GPU 추론" },
+      Track5_GPU_Training: { en: "T5: GPU Training", ko: "T5: GPU 학습" }
+    };
+
+    const WORK_LABELS = {
+      "1A_ndjson_parse_agg": { en: "NDJSON parse & agg (250k)", ko: "NDJSON 파싱·집계 (25만)" },
+      "1B_regex_log_extract": { en: "Regex log extract (250k)", ko: "정규식 로그 추출 (25만)" },
+      "1C_rag_cosine_topk10": { en: "CPU RAG Top-10 (200k×768)", ko: "CPU RAG Top-10 (20만×768)" },
+      "1D_custom_tokenizer_vocab": { en: "Tokenizer & vocab (4.75M)", ko: "토크나이저·어휘 집계 (475만)" },
+      "1E_dijkstra_graph_csr": { en: "CSR Dijkstra (150k/900k)", ko: "CSR 다익스트라 (15만/90만)" },
+      "1F_concurrency_pipeline": { en: "Multi-core pipeline (14T)", ko: "멀티코어 파이프라인 (14T)" },
+      "2A_black_scholes_10M": { en: "Black-Scholes (10M)", ko: "Black-Scholes (1,000만)" },
+      "2B_conv2d_5x5_4k": { en: "4K 5×5 Conv2D", ko: "4K 5×5 Conv2D" },
+      "2C_gpu_rag_cosine_200kx768": { en: "GPU RAG cosine (200k×768)", ko: "GPU RAG 코사인 (20만×768)" },
+      "3A_tiny_launch_10k_steps": { en: "10k tiny GPU launches", ko: "초소형 GPU 1만 회 발사" },
+      "4A_vision_pure_b1_x100": { en: "Vision pure GPU (B=1)", ko: "Vision 순수 GPU (B=1)" },
+      "4A_vision_pure_b64_x10": { en: "Vision pure GPU (B=64)", ko: "Vision 순수 GPU (B=64)" },
+      "4B_transformer_ort_b32_x20": { en: "6L Transformer GPU (B=32)", ko: "6층 Transformer (B=32)" },
+      "4C_e2e_serving_1thread": { en: "E2E serving 256 imgs (1T)", ko: "E2E 서빙 256장 (1스레드)" },
+      "4C_e2e_serving_8threads": { en: "E2E serving 256 imgs (8T)", ko: "E2E 서빙 256장 (8스레드)" },
+      "5A_convnet_dataloader_fp32": { en: "ConvNet + DataLoader FP32", ko: "ConvNet+DataLoader FP32" },
+      "5A_minigpt_eager_fp32": { en: "6L Mini-GPT Eager FP32", ko: "6층 Mini-GPT Eager FP32" },
+      "5B_convnet_fullpower": { en: "ConvNet full power", ko: "ConvNet 풀파워" },
+      "5B_minigpt_fullpower": { en: "6L Mini-GPT full power", ko: "6층 Mini-GPT 풀파워" }
+    };
+
+    const byTrack = {};
+    for (const r of RECORDS) {
+      if (!byTrack[r.track]) byTrack[r.track] = {};
+      if (!byTrack[r.track][r.workload]) byTrack[r.track][r.workload] = [];
+      byTrack[r.track][r.workload].push(r);
+    }
+
+    const h2h = [];
+    for (const track of Object.keys(byTrack).sort()) {
+      for (const wl of Object.keys(byTrack[track]).sort()) {
+        const rows = byTrack[track][wl];
+        const py = rows.filter(r => r.language === "Python").sort((a, b) => a.median_ms - b.median_ms)[0];
+        const cs = rows.filter(r => r.language === "C#").sort((a, b) => a.median_ms - b.median_ms)[0];
+        if (!py || !cs) continue;
+        const ratio = py.median_ms / cs.median_ms;
+        const factor = ratio >= 1 ? ratio : 1 / ratio;
+        const isTie = factor < 1.03;
+        const winner = isTie ? "Tie" : (ratio > 1 ? "C#" : "Python");
+        h2h.push({ track, workload: wl, py, cs, winner, factor });
+      }
+    }
+
+    let currentTrack = Object.keys(byTrack).sort()[0];
+    const getLang = () => document.documentElement.lang === "ko" ? "ko" : "en";
+    const t = (k) => I18N[getLang()][k] || I18N.en[k] || k;
+    const esc = (s) => String(s).replace(/[&<>"']/g, m => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[m]));
+
+    function renderChart() {
+      const lang = getLang();
+      const rowH = 30, top = 46, h = top + h2h.length * rowH + 14;
+      const cx = 540, maxBar = 210;
+      const maxLog = Math.max(...h2h.map(x => Math.log2(x.factor)), 1);
+
+      let svg = `<svg viewBox="0 0 880 ${h}" role="img" aria-label="${esc(t("chart.title"))}">`;
+      svg += `<text x="12" y="22" font-size="13" font-weight="700" fill="currentColor">${esc(t("chart.title"))}</text>`;
+      svg += `<line x1="${cx}" y1="36" x2="${cx}" y2="${h - 8}" stroke="var(--border)" stroke-width="1.5"/>`;
+      svg += `<text x="${cx}" y="33" font-size="11" text-anchor="middle" fill="var(--muted)">1.0×</text>`;
+      svg += `<text x="${cx - 110}" y="33" font-size="11" text-anchor="middle" fill="var(--py)" font-weight="700">${esc(t("chart.py"))}</text>`;
+      svg += `<text x="${cx + 110}" y="33" font-size="11" text-anchor="middle" fill="var(--cs)" font-weight="700">${esc(t("chart.cs"))}</text>`;
+
+      h2h.forEach((row, i) => {
+        const y = top + i * rowH;
+        const name = WORK_LABELS[row.workload]?.[lang] || row.workload;
+        if (i % 2 === 0) svg += `<rect x="0" y="${y - 4}" width="880" height="${rowH}" fill="var(--surface-2)" opacity="0.45" rx="3"/>`;
+        svg += `<text x="235" y="${y + 15}" font-size="12" text-anchor="end" fill="currentColor">${esc(name)}</text>`;
+
+        if (row.winner === "Tie") {
+          svg += `<rect x="${cx - 5}" y="${y + 3}" width="10" height="15" fill="var(--tie)" rx="2"/>`;
+          svg += `<text x="${cx + 12}" y="${y + 15}" font-size="11.5" fill="var(--muted)">${esc(t("tie"))} (${row.factor.toFixed(2)}×)</text>`;
+        } else if (row.winner === "C#") {
+          const w = Math.max(8, maxBar * (Math.log2(row.factor) / maxLog));
+          svg += `<rect x="${cx}" y="${y + 3}" width="${w.toFixed(1)}" height="15" fill="var(--cs)" rx="2"/>`;
+          svg += `<text x="${(cx + w + 7).toFixed(1)}" y="${y + 15}" font-size="12" font-weight="700" fill="var(--cs)">C# ${row.factor.toFixed(2)}×</text>`;
+        } else {
+          const w = Math.max(8, maxBar * (Math.log2(row.factor) / maxLog));
+          svg += `<rect x="${(cx - w).toFixed(1)}" y="${y + 3}" width="${w.toFixed(1)}" height="15" fill="var(--py)" rx="2"/>`;
+          svg += `<text x="${(cx - w - 7).toFixed(1)}" y="${y + 15}" font-size="12" font-weight="700" text-anchor="end" fill="var(--py)">Py ${row.factor.toFixed(2)}×</text>`;
+        }
+      });
+      svg += `</svg>`;
+      document.getElementById("h2h-chart").innerHTML = svg;
+    }
+
+    function renderH2HTable() {
+      const lang = getLang();
+      let html = `<thead><tr>
+        <th>${esc(t("th.track"))}</th><th>${esc(t("th.work"))}</th>
+        <th>${esc(t("th.py"))}</th><th class="num">Py (ms)</th>
+        <th>${esc(t("th.cs"))}</th><th class="num">C# (ms)</th>
+        <th>${esc(t("th.res"))}</th>
+      </tr></thead><tbody>`;
+      for (const r of h2h) {
+        const wName = WORK_LABELS[r.workload]?.[lang] || r.workload;
+        const badge = r.winner === "C#"
+          ? `<span class="pill pill-cs">C# ${r.factor.toFixed(2)}×</span>`
+          : r.winner === "Python"
+            ? `<span class="pill pill-py">Python ${r.factor.toFixed(2)}×</span>`
+            : `<span class="pill pill-tie">${esc(t("tie"))} (${r.factor.toFixed(2)}×)</span>`;
+        html += `<tr>
+          <td>${esc(r.track.split("_")[0])}</td>
+          <td>${esc(wName)}</td>
+          <td>${esc(r.py.implementation)}</td>
+          <td class="num">${r.py.median_ms.toFixed(2)}</td>
+          <td>${esc(r.cs.implementation)}</td>
+          <td class="num">${r.cs.median_ms.toFixed(2)}</td>
+          <td>${badge}</td>
+        </tr>`;
+      }
+      html += `</tbody>`;
+      document.getElementById("h2h-table").innerHTML = html;
+    }
+
+    function renderTracks() {
+      const lang = getLang();
+      const tracks = Object.keys(byTrack).sort();
+      const tabsEl = document.getElementById("track-tabs");
+      tabsEl.innerHTML = tracks.map(tr =>
+        `<button class="tab" type="button" data-tr="${tr}" aria-pressed="${tr === currentTrack}">${esc(TRACK_LABELS[tr]?.[lang] || tr)}</button>`
+      ).join("");
+      tabsEl.querySelectorAll(".tab").forEach(b => b.addEventListener("click", () => {
+        currentTrack = b.dataset.tr;
+        renderTracks();
+      }));
+
+      const detail = document.getElementById("track-detail");
+      let out = "";
+      for (const wl of Object.keys(byTrack[currentTrack]).sort()) {
+        const rows = [...byTrack[currentTrack][wl]].sort((a, b) => a.median_ms - b.median_ms);
+        const fastest = rows[0].median_ms;
+        const title = WORK_LABELS[wl]?.[lang] || wl;
+        out += `<h3>${esc(title)} <code>${esc(wl)}</code></h3><div class="scroll"><table><thead><tr>
+          <th class="num">${esc(t("th.rank"))}</th><th>${esc(t("th.lang"))}</th><th>${esc(t("th.impl"))}</th>
+          <th class="num">${esc(t("th.med"))}</th><th class="num">${esc(t("th.rel"))}</th>
+          <th class="num">${esc(t("th.p95"))}</th><th class="num">${esc(t("th.cold"))}</th>
+          <th class="num">${esc(t("th.tput"))}</th><th class="num">${esc(t("th.ram"))}</th><th class="num">${esc(t("th.vram"))}</th>
+        </tr></thead><tbody>`;
+        rows.forEach((r, idx) => {
+          const pill = r.language === "C#" ? "pill-cs" : "pill-py";
+          const rel = idx === 0 ? "1.00×" : `${(r.median_ms / fastest).toFixed(2)}×`;
+          const tput = r.throughput_value ? `${r.throughput_value.toLocaleString("en-US", { maximumFractionDigits: 1 })} ${r.throughput_unit}` : "-";
+          const vram = r.peak_vram_mb > 0 ? Math.round(r.peak_vram_mb) : "-";
+          out += `<tr>
+            <td class="num">${idx + 1}</td>
+            <td><span class="pill ${pill}">${esc(r.language)}</span></td>
+            <td>${esc(r.implementation)}</td>
+            <td class="num"><strong>${r.median_ms.toFixed(2)}</strong></td>
+            <td class="num">${rel}</td>
+            <td class="num">${r.p95_ms.toFixed(2)}</td>
+            <td class="num">${r.cold_start_ms.toFixed(1)}</td>
+            <td class="num">${esc(tput)}</td>
+            <td class="num">${Math.round(r.peak_ram_mb)}</td>
+            <td class="num">${vram}</td>
+          </tr>`;
+        });
+        out += `</tbody></table></div>`;
+      }
+      detail.innerHTML = out;
+    }
+
+    function applyLang() {
+      document.querySelectorAll("[data-i18n]").forEach(el => {
+        el.textContent = t(el.dataset.i18n);
+      });
+      document.getElementById("lang-btn").textContent = t("langToggle");
+      document.getElementById("theme-btn").textContent = t("themeToggle");
+      renderChart();
+      renderH2HTable();
+      renderTracks();
+    }
+
+    document.getElementById("lang-btn").addEventListener("click", () => {
+      const next = getLang() === "en" ? "ko" : "en";
+      document.documentElement.lang = next;
+      try { localStorage.setItem("pycs_lang", next); } catch (e) {}
+      applyLang();
+    });
+
+    document.getElementById("theme-btn").addEventListener("click", () => {
+      const cur = document.documentElement.dataset.theme || "auto";
+      const next = cur === "dark" ? "light" : "dark";
+      document.documentElement.dataset.theme = next;
+      try { localStorage.setItem("pycs_theme", next); } catch (e) {}
+    });
+
+    applyLang();
+  </script>
+</body>
+</html>

@@ -1,0 +1,402 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Python vs Modern C# RunPod Benchmark — Cross-Source Technical Audit &amp; Upgrade Dossier</title>
+<style>
+  :root {
+    --bg: #FFFFFF;
+    --surface: #F6F7F9;
+    --callout: #EDF2F8;
+    --ink: #111827;
+    --muted: #374151;
+    --accent: #0B4A8B;
+    --cs: #0E5A4F;
+    --py: #7C3A00;
+    --warn: #8B1A1A;
+    --border: #CBD5E1;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--ink);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Malgun Gothic", sans-serif;
+    line-height: 1.65;
+    font-size: 16px;
+  }
+  .page {
+    max-width: 980px;
+    margin: 0 auto;
+    padding: 40px 24px 72px;
+  }
+  header {
+    border-bottom: 2px solid var(--ink);
+    padding-bottom: 20px;
+    margin-bottom: 32px;
+  }
+  .kicker {
+    font-size: 13px;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--accent);
+    margin: 0 0 8px;
+  }
+  h1 {
+    font-size: 30px;
+    line-height: 1.25;
+    margin: 0 0 12px;
+    color: var(--ink);
+  }
+  .subtitle {
+    margin: 0;
+    color: var(--muted);
+    font-size: 16px;
+  }
+  .meta-bar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 16px;
+    margin-top: 16px;
+    font-size: 13px;
+    color: var(--muted);
+  }
+  .meta-bar span strong { color: var(--ink); }
+  h2 {
+    font-size: 22px;
+    margin: 40px 0 14px;
+    padding-bottom: 6px;
+    border-bottom: 1px solid var(--border);
+    color: var(--ink);
+  }
+  h3 {
+    font-size: 17px;
+    margin: 24px 0 8px;
+    color: var(--ink);
+  }
+  p { margin: 0 0 14px; }
+  a { color: var(--accent); text-decoration: underline; }
+  code {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 14px;
+    background: var(--surface);
+    color: var(--ink);
+    padding: 1px 5px;
+    border-radius: 3px;
+  }
+  .kpi-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+    gap: 14px;
+    margin: 20px 0 28px;
+  }
+  .kpi {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 16px;
+  }
+  .kpi-label {
+    font-size: 12px;
+    font-weight: 700;
+    text-transform: uppercase;
+    color: var(--muted);
+    margin-bottom: 4px;
+  }
+  .kpi-val {
+    font-size: 24px;
+    font-weight: 800;
+    color: var(--ink);
+    line-height: 1.2;
+  }
+  .kpi-sub {
+    font-size: 13px;
+    color: var(--muted);
+    margin-top: 4px;
+  }
+  .callout {
+    background: var(--callout);
+    border-left: 4px solid var(--accent);
+    padding: 16px 18px;
+    margin: 20px 0;
+    border-radius: 0 6px 6px 0;
+  }
+  .callout-warn {
+    background: var(--surface);
+    border-left: 4px solid var(--warn);
+    padding: 16px 18px;
+    margin: 20px 0;
+    border-radius: 0 6px 6px 0;
+  }
+  .callout strong, .callout-warn strong { color: var(--ink); }
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    margin: 18px 0 24px;
+    font-size: 14px;
+  }
+  th, td {
+    text-align: left;
+    padding: 10px 12px;
+    border-bottom: 1px solid var(--border);
+    vertical-align: top;
+  }
+  th {
+    background: var(--surface);
+    color: var(--ink);
+    font-weight: 700;
+  }
+  .tag-cs { color: var(--cs); font-weight: 700; }
+  .tag-py { color: var(--py); font-weight: 700; }
+  .tag-warn { color: var(--warn); font-weight: 700; }
+  .fig {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 16px;
+    margin: 22px 0;
+  }
+  .fig figcaption {
+    font-size: 13px;
+    color: var(--muted);
+    margin-top: 10px;
+  }
+  svg { width: 100%; height: auto; display: block; }
+  ol.sources { padding-left: 22px; font-size: 14px; }
+  ol.sources li { margin-bottom: 8px; color: var(--muted); }
+  ol.sources li strong { color: var(--ink); }
+</style>
+</head>
+<body>
+<main class="page">
+  <header>
+    <p class="kicker">Verified Research Loop &bull; Benchmark Methodology &amp; Binary API Audit</p>
+    <h1>Python vs Modern C# RunPod GPU+CPU 벤치마크 코드 정밀 감사 및 보강 설계서</h1>
+    <p class="subtitle">공식 문서 교차 검증(11개 HTTP 200 원천 출처)과 실제 NuGet 바이너리 리플렉션(<code>ILGPU 1.5.3</code>, <code>OnnxRuntime 1.26.0</code>, <code>TorchSharp 0.107.0</code>)을 결합해 기존 5트랙 벤치마크의 공정성 결함과 성능 병목을 식별하고 보강합니다.</p>
+    <div class="meta-bar">
+      <span><strong>감사 기준일:</strong> 2026-12-06</span>
+      <span><strong>대상 환경:</strong> RunPod Linux x86_64, RTX 4090 (CUDA 12.8), .NET 11/10, Python 3.11+</span>
+      <span><strong>검증 방식:</strong> 공식 문서 교차 대조 + .NET 어셈블리 리플렉션 + 로컬 실측</span>
+    </div>
+  </header>
+
+  <section class="kpi-grid" aria-label="Audit Highlights">
+    <div class="kpi">
+      <div class="kpi-label">식별된 핵심 보강 항목</div>
+      <div class="kpi-val">8건</div>
+      <div class="kpi-sub">측정 공정성 3건 + 커널/서빙/CPU 최적화 5건</div>
+    </div>
+    <div class="kpi">
+      <div class="kpi-label">실제 바이너리 대조 완료</div>
+      <div class="kpi-val">3개 DLL</div>
+      <div class="kpi-sub">ILGPU 1.5.3 / ORT 1.26.0 / TorchSharp 0.107.0</div>
+    </div>
+    <div class="kpi">
+      <div class="kpi-label">로컬 PGO 버그 교정 폭</div>
+      <div class="kpi-val">8.71&times;</div>
+      <div class="kpi-sub">C# 1C RAG: 58.81 ms(Tier-0) &rarr; 6.75 ms(Tier-1)</div>
+    </div>
+    <div class="kpi">
+      <div class="kpi-label">상충 정보 해결</div>
+      <div class="kpi-val">TorchSharp AMP</div>
+      <div class="kpi-sub">0.107.0에 SDPA/TF32 존재, autocast 미탑재 확인</div>
+    </div>
+  </section>
+
+  <h2>1. 핵심 감사 요약: 기존 v1 코드에서 발견된 공정성 결함 6가지</h2>
+  <p>초기 5트랙 벤치마크(v1)는 로컬 컴파일과 Track 1 체크섬을 통과했지만, 공식 GPU 벤치마킹 가이드(<a href="https://docs.pytorch.org/docs/stable/notes/cuda.html">[3]</a>, <a href="https://triton-lang.org/main/python-api/generated/triton.testing.do_bench.html">[5]</a>) 및 C#/Python GPU 라이브러리 원천 API(<a href="https://onnxruntime.ai/docs/performance/tune-performance/iobinding.html">[1]</a>, <a href="https://github.com/m4rs-mt/ILGPU">[6]</a>, <a href="https://github.com/dotnet/TorchSharp">[7]</a>)와 교차 대조한 결과, <strong>한쪽 언어에 불공정하게 작용하거나 실제 하드웨어 한계를 왜곡하는 6가지 구조적 약점</strong>이 확인되었습니다.</p>
+
+  <table>
+    <thead>
+      <tr>
+        <th>트랙</th>
+        <th>v1 코드의 결함 / 불공정 요소</th>
+        <th>교차 검증 근거</th>
+        <th>v2 보강 구현</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td><strong>Track 1 (CPU)</strong></td>
+        <td>C# <code>1C_rag_cosine_topk10</code>이 쿼리마다 코퍼스 전체(614 MB)를 반복 스캔해 DRAM 대역폭을 최대 32배 낭비. <code>1B</code> 정규식도 <code>Match</code> 힙 객체 다량 할당.</td>
+        <td>로컬 실측에서 TieredPGO 워밍업 후에도 C# 6.75 ms vs Numba 4.74 ms. <code>TensorPrimitives</code> 공식 스펙(<a href="https://learn.microsoft.com/en-us/dotnet/api/system.numerics.tensors.tensorprimitives">[10]</a>)은 L1/L2 캐시 타일링과 결합 시 대역폭 절감 가능.</td>
+        <td><span class="tag-cs">C# Cache-Blocked TensorPrimitives</span> (코퍼스 청크 단위 병렬화 + 스레드 로컬 Top-K 병합) 및 <span class="tag-cs">Zero-Alloc <code>EnumerateMatches</code></span> 추가.</td>
+      </tr>
+      <tr>
+        <td><strong>Track 2 (GPU 커널)</strong></td>
+        <td>(1) GPU 반복 실행 사이 <strong>L2 캐시 플러시 부재</strong>로 메모리 바운드 커널이 L2 히트로 왜곡됨.<br>(2) Python은 <code>perf_counter</code>만 쓰고 <code>torch.cuda.Event</code> 미사용.<br>(3) C# <code>ILGPU</code>가 기본 <code>O1</code>/엄격 IEEE 모드로 실행되고 2D Conv/Cosine에서 공유 메모리(SRAM)를 미사용.</td>
+        <td>PyTorch CUDA 가이드(<a href="https://docs.pytorch.org/docs/stable/notes/cuda.html">[3]</a>)와 Triton <code>do_bench</code>(<a href="https://triton-lang.org/main/python-api/generated/triton.testing.do_bench.html">[5]</a>)는 256 MB 버퍼 L2 플러시와 <code>cuda.Event</code>를 권장. <code>ILGPU 1.5.3</code> 리플렉션으로 <code>Optimize(O2)</code>, <code>Math(MathMode.Fast)</code>, <code>SharedMemory</code> 확인(<a href="https://github.com/m4rs-mt/ILGPU">[6]</a>).</td>
+        <td>양 언어 공통 <strong>256 MB GPU L2 캐시 플러시</strong> 도입, Python <code>torch.cuda.Event</code> 디바이스 타이밍 기록, C# <code>ILGPU O2 + MathMode.Fast</code> 및 <strong>Shared-Memory 타일링 커널</strong>(20&times;20 Conv2D, 64-elem Query 캐시) 추가.</td>
+      </tr>
+      <tr>
+        <td><strong>Track 4 (GPU 추론)</strong></td>
+        <td><code>4A/4B</code> 순수 GPU 추론에서 Python <code>sess.run()</code>과 C# <code>sess.Run()</code> 모두 매 호출 CPU&harr;GPU 복사(PCIe)를 포함해 순수 GPU 추론 시간을 오염시킴.</td>
+        <td>ONNX Runtime 공식 I/O Binding 문서(<a href="https://onnxruntime.ai/docs/performance/tune-performance/iobinding.html">[1]</a>, <a href="https://onnxruntime.ai/docs/api/csharp/api/Microsoft.ML.OnnxRuntime.OrtIoBinding.html">[2]</a>) 및 <code>OnnxRuntime 1.26.0</code> 리플렉션에서 <code>CreateIoBinding</code>, <code>BindOutputToDevice</code>, <code>RunWithBinding</code> 확인.</td>
+        <td><code>4A/4B</code>에 <strong>GPU-Resident Zero-Copy <code>IoBinding</code></strong> (Python <code>io_binding</code> + C# <code>OrtIoBinding</code>) 종목을 분리 추가해 PCIe 복사 포함(<code>Run</code>) vs 순수 GPU(<code>IoBinding</code>)를 모두 비교.</td>
+      </tr>
+      <tr>
+        <td><strong>Track 5A (Eager 학습)</strong></td>
+        <td>Ampere/Ada GPU(RTX 4090)에서 PyTorch/LibTorch의 <strong>TF32 허용 플래그를 명시적으로 잠그지 않아</strong> 5A(엄격 FP32 공정전)에 TF32가 암묵 개입할 위험 존재.</td>
+        <td>PyTorch CUDA 노트(<a href="https://docs.pytorch.org/docs/stable/notes/cuda.html">[3]</a>) 및 <code>TorchSharp 0.107.0</code> 리플렉션에서 양쪽 모두 <code>allow_tf32</code> 제어 프로퍼티 존재 확인.</td>
+        <td><strong>5A</strong> 시작 시 양쪽 모두 <code>allow_tf32 = false</code> 강제 잠금. <strong>5B</strong> 시작 시 양쪽 모두 <code>allow_tf32 = true</code> 명시 활성화.</td>
+      </tr>
+      <tr>
+        <td><strong>Track 5B (풀파워 학습)</strong></td>
+        <td>Mini-GPT가 수동 <code>q @ k.T + softmax</code>만 사용해 최신 <strong>FlashAttention / SDPA</strong> 가속을 양쪽 다 측정하지 못함.</td>
+        <td>PyTorch SDPA 공식 문서(<a href="https://docs.pytorch.org/docs/stable/generated/torch.nn.functional.scaled_dot_product_attention.html">[4]</a>) 및 <code>TorchSharp.dll 0.107.0</code> 리플렉션에서 <code>functional.scaled_dot_product_attention(..., is_causal: true)</code> 존재를 직접 확인!</td>
+        <td><strong>5B Mini-GPT</strong>에서 Python과 C# TorchSharp <strong>양쪽 모두 <code>scaled_dot_product_attention(is_causal=True)</code></strong>를 사용하도록 보강해 공정한 최신 Attention 대결 구현.</td>
+      </tr>
+      <tr>
+        <td><strong>리포트 산출물</strong></td>
+        <td>RunPod 실행 결과가 Markdown 표만 생성해 시각적 비교와 공유가 불편함.</td>
+        <td><code>how-fast-is-csharp</code>(<a href="https://devmobasa.github.io/how-fast-is-csharp/">[11]</a>)의 직관적 시각화 및 정적 HTML 보안/접근성 검증 기준 반영.</td>
+        <td><code>aggregate_report.py</code>가 RunPod 실측 후 <strong>Zero-JS, WCAG AAA, 인라인 SVG 차트 포함 <code>results/report.html</code></strong>을 자동 생성하도록 업그레이드.</td>
+      </tr>
+    </tbody>
+  </table>
+
+  <div class="callout-warn">
+    <strong>상충 정보 교차 검증 결과 (TorchSharp AMP / autocast):</strong>
+    웹 검색 일부 요약에서는 TorchSharp의 <code>autocast</code> 지원이 완료된 것처럼 언급되었으나, 실제 NuGet 최신 안정판 <code>TorchSharp.dll 0.107.0</code> 어셈블리를 .NET 리플렉션으로 전수 조사한 결과 <strong><code>autocast</code> 및 <code>GradScaler</code> 타입은 아직 공식 0.107.0 패키지에 포함되지 않았습니다</strong>(<a href="https://github.com/dotnet/TorchSharp">[7]</a>). 반면 <code>torch.nn.functional.scaled_dot_product_attention</code>과 <code>torch.backends.cuda.matmul.allow_tf32</code> / <code>cudnn.allow_tf32</code>는 0.107.0에 정식 탑재되어 있음을 바이너리 수준에서 확인했습니다. 따라서 C# Track 5B에서는 존재하지 않는 <code>autocast</code>를 가정하지 않고 <strong>실제 동작하는 SDPA + TF32 + Pure BF16</strong> 조합으로 정직하게 비교합니다.
+  </div>
+
+  <h2>2. 로컬 실측에서 포착한 측정 함정: .NET TieredPGO 워밍업 효과</h2>
+  <p>로컬 Windows 환경(Intel Core i7-9750H 12스레드, Python 3.14.7, .NET 9.0.23, <code>--quick</code> 데이터셋)에서 Track 1 스모크 테스트를 실행하는 과정에서, 단순 2회 워밍업만 수행하면 .NET의 <code>TieredPGO</code>가 핫 루프를 Tier-0에서 Tier-1 기계어로 승격시키기 전에 본 측정이 끝나버리는 심각한 측정 오류를 실측으로 확인했습니다. 최소 500 ms 시간 기반 워밍업을 적용하자 C# 성능이 최대 <strong>8.71&times;</strong> 정상화되었습니다.</p>
+
+  <figure class="fig">
+    <svg viewBox="0 0 860 320" role="img" aria-label="Track 1 local smoke test median latency in milliseconds">
+      <rect x="0" y="0" width="860" height="320" fill="#F6F7F9" rx="4" />
+      <text x="20" y="28" font-size="14" font-weight="700" fill="#111827">Track 1 Smoke Test (i7-9750H, 12T) - Median ms (Lower Better)</text>
+
+      <!-- Y labels (left margin 230px, max ~18 chars = 198px) -->
+      <text x="225" y="72" font-size="12" text-anchor="end" fill="#111827">1A: Py json</text>
+      <rect x="238" y="58" width="460" height="20" fill="#7C3A00" rx="2" />
+      <text x="706" y="72" font-size="12" font-weight="700" fill="#111827">130.01 ms</text>
+
+      <text x="225" y="102" font-size="12" text-anchor="end" fill="#111827">1A: C# Utf8Json</text>
+      <rect x="238" y="88" width="49" height="20" fill="#0E5A4F" rx="2" />
+      <text x="295" y="102" font-size="12" font-weight="700" fill="#0E5A4F">13.78 ms (9.43x)</text>
+
+      <text x="225" y="142" font-size="12" text-anchor="end" fill="#111827">1B: Py re</text>
+      <rect x="238" y="128" width="51" height="20" fill="#7C3A00" rx="2" />
+      <text x="297" y="142" font-size="12" font-weight="700" fill="#111827">14.38 ms</text>
+
+      <text x="225" y="172" font-size="12" text-anchor="end" fill="#111827">1B: C# GenRegex</text>
+      <rect x="238" y="158" width="20" height="20" fill="#0E5A4F" rx="2" />
+      <text x="266" y="172" font-size="12" font-weight="700" fill="#0E5A4F">5.69 ms (2.53x)</text>
+
+      <text x="225" y="212" font-size="12" text-anchor="end" fill="#8B1A1A">1C: C# Tier-0</text>
+      <rect x="238" y="198" width="208" height="20" fill="#8B1A1A" rx="2" />
+      <text x="454" y="212" font-size="12" font-weight="700" fill="#8B1A1A">58.81 ms (2 warmups)</text>
+
+      <text x="225" y="242" font-size="12" text-anchor="end" fill="#111827">1C: Py NumPy</text>
+      <rect x="238" y="228" width="129" height="20" fill="#7C3A00" rx="2" />
+      <text x="375" y="242" font-size="12" font-weight="700" fill="#111827">36.41 ms</text>
+
+      <text x="225" y="272" font-size="12" text-anchor="end" fill="#111827">1C: C# TensorPrim</text>
+      <rect x="238" y="258" width="24" height="20" fill="#0E5A4F" rx="2" />
+      <text x="270" y="272" font-size="12" font-weight="700" fill="#0E5A4F">6.75 ms (cold 70ms)</text>
+
+      <text x="225" y="302" font-size="12" text-anchor="end" fill="#111827">1C: Py Numba JIT</text>
+      <rect x="238" y="288" width="17" height="20" fill="#7C3A00" rx="2" />
+      <text x="263" y="302" font-size="12" font-weight="700" fill="#7C3A00">4.74 ms (cold 2728ms)</text>
+    </svg>
+    <figcaption>그림 1. 로컬 실측 스모크 테스트 결과(<code>--quick</code>: 25k NDJSON, 20k&times;768 RAG, 8쿼리). 모든 비교 구현의 체크섬은 비트/소수점 4자리까지 100% 일치함. C# 1C는 500ms TieredPGO 워밍업 적용 전 58.81 ms에서 적용 후 6.75 ms로 8.71배 개선되었으며, v2에서는 캐시 블로킹으로 DRAM 대역폭까지 추가 절감함.</figcaption>
+  </figure>
+
+  <h2>3. 5개 전장 v2 아키텍처 보강 청사진</h2>
+  <figure class="fig">
+    <svg viewBox="0 0 880 270" role="img" aria-label="Five-track RunPod upgrade architecture">
+      <rect x="0" y="0" width="880" height="270" fill="#F6F7F9" rx="4" />
+      <text x="20" y="28" font-size="14" font-weight="700" fill="#111827">v2 Upgrade Blueprint - 5-Track GPU &amp; CPU Benchmark Matrix</text>
+
+      <!-- Track boxes (5 columns across 840px) -->
+      <rect x="20" y="48" width="154" height="196" fill="#FFFFFF" stroke="#0E5A4F" stroke-width="2" rx="5" />
+      <text x="97" y="72" font-size="13" font-weight="700" text-anchor="middle" fill="#0E5A4F">T1: CPU</text>
+      <text x="30" y="98" font-size="11" fill="#111827">+ Cache-Blocked</text>
+      <text x="30" y="116" font-size="11" fill="#111827">+ Zero-Alloc</text>
+      <text x="30" y="134" font-size="11" fill="#111827">EnumMatches</text>
+      <text x="30" y="156" font-size="11" fill="#374151">vs Py orjson</text>
+      <text x="30" y="174" font-size="11" fill="#374151">vs NumPy/Numba</text>
+      <text x="30" y="206" font-size="11" font-weight="700" fill="#0B4A8B">JIT + NativeAOT</text>
+
+      <rect x="186" y="48" width="154" height="196" fill="#FFFFFF" stroke="#0B4A8B" stroke-width="2" rx="5" />
+      <text x="263" y="72" font-size="13" font-weight="700" text-anchor="middle" fill="#0B4A8B">T2: GPU Kernel</text>
+      <text x="196" y="98" font-size="11" fill="#111827">+ 256MB L2 Flush</text>
+      <text x="196" y="116" font-size="11" fill="#111827">+ cuda.Event</text>
+      <text x="196" y="134" font-size="11" fill="#111827">+ ILGPU O2+Fast</text>
+      <text x="196" y="152" font-size="11" fill="#111827">+ SharedMem Tile</text>
+      <text x="196" y="178" font-size="11" fill="#374151">vs Triton/CuPy</text>
+      <text x="196" y="206" font-size="11" font-weight="700" fill="#0B4A8B">PTX vs Triton</text>
+
+      <rect x="352" y="48" width="154" height="196" fill="#FFFFFF" stroke="#0B4A8B" stroke-width="2" rx="5" />
+      <text x="429" y="72" font-size="13" font-weight="700" text-anchor="middle" fill="#0B4A8B">T3: Dispatch</text>
+      <text x="362" y="98" font-size="11" fill="#111827">10k Tiny Ops</text>
+      <text x="362" y="116" font-size="11" fill="#111827">+ ILGPU O2</text>
+      <text x="362" y="134" font-size="11" fill="#111827">+ TorchSharp</text>
+      <text x="362" y="156" font-size="11" fill="#374151">vs Py Eager</text>
+      <text x="362" y="174" font-size="11" fill="#374151">vs CUDA Graph</text>
+      <text x="362" y="206" font-size="11" font-weight="700" fill="#0B4A8B">Host Latency</text>
+
+      <rect x="518" y="48" width="154" height="196" fill="#FFFFFF" stroke="#0E5A4F" stroke-width="2" rx="5" />
+      <text x="595" y="72" font-size="13" font-weight="700" text-anchor="middle" fill="#0E5A4F">T4: Inference</text>
+      <text x="528" y="98" font-size="11" fill="#111827">+ ORT IoBinding</text>
+      <text x="528" y="116" font-size="11" fill="#111827">Zero-Copy GPU</text>
+      <text x="528" y="134" font-size="11" fill="#111827">+ E2E 1T &amp; 8T</text>
+      <text x="528" y="156" font-size="11" fill="#374151">Py vs C# ORT</text>
+      <text x="528" y="174" font-size="11" fill="#374151">GPU + Span CPU</text>
+      <text x="528" y="206" font-size="11" font-weight="700" fill="#0B4A8B">Pure vs Serving</text>
+
+      <rect x="684" y="48" width="176" height="196" fill="#FFFFFF" stroke="#7C3A00" stroke-width="2" rx="5" />
+      <text x="772" y="72" font-size="13" font-weight="700" text-anchor="middle" fill="#7C3A00">T5: Training</text>
+      <text x="694" y="98" font-size="11" fill="#111827">5A: TF32=False</text>
+      <text x="694" y="116" font-size="11" fill="#111827">Strict FP32</text>
+      <text x="694" y="134" font-size="11" fill="#111827">5B: Both SDPA</text>
+      <text x="694" y="152" font-size="11" fill="#111827">+ TF32=True</text>
+      <text x="694" y="174" font-size="11" fill="#374151">Py compile+AMP</text>
+      <text x="694" y="206" font-size="11" font-weight="700" fill="#7C3A00">Fair 2-Tier</text>
+    </svg>
+    <figcaption>그림 2. v2 보강이 적용되는 5개 전장 매트릭스. CPU 홈그라운드(T1), GPU 커널 및 디스패치 중립전(T2&ndash;T3), 추론 서빙(T4), 학습 홈그라운드(T5) 모두 최신 정석 API로 대칭 정렬됨.</figcaption>
+  </figure>
+
+  <h2>4. 세부 기술 근거 및 설계 결정</h2>
+
+  <h3>4.1 ONNX Runtime GPU: Host-Copy vs Zero-Copy <code>IoBinding</code></h3>
+  <p>ONNX Runtime 공식 튜닝 문서(<a href="https://onnxruntime.ai/docs/performance/tune-performance/iobinding.html">[1]</a>)에 따르면, 기본 <code>session.run()</code> 호출은 입력이 CPU 메모리에 있을 때 매번 PCIe 복사를 유발하고 출력도 CPU로 복사해 반환합니다. 특히 <code>Batch=1</code> 비전 CNN이나 6-Layer Transformer처럼 GPU 연산 시간이 1&ndash;3 ms 수준인 모델에서는 복사 비용이 실제 추론 시간과 맞먹을 수 있습니다. 따라서 v2의 Track 4에서는 <code>4A/4B</code>에 <strong>GPU-Resident <code>IoBinding</code></strong>(Python <code>io_binding</code> + <code>synchronize_outputs</code>, C# <code>OrtIoBinding</code> + <code>OrtValue.CreateTensorValueWithData</code> via CUDA 포인터 + <code>BindOutputToDevice</code> + <code>RunWithBinding</code>(<a href="https://onnxruntime.ai/docs/api/csharp/api/Microsoft.ML.OnnxRuntime.OrtIoBinding.html">[2]</a>))을 추가해, 순수 GPU 추론 속도와 CPU 전/후처리가 결합된 E2E 서빙(<code>4C</code>)을 명확히 분리 측정합니다.</p>
+
+  <h3>4.2 ILGPU 1.5.3: <code>OptimizationLevel.O2</code> + <code>MathMode.Fast</code> + Shared Memory</h3>
+  <p><code>ILGPU 1.5.3</code>(<a href="https://github.com/m4rs-mt/ILGPU">[6]</a>)은 기본값으로 <code>OptimizationLevel.O1</code>과 엄격 IEEE 부동소수점 모드를 사용합니다. 반면 Triton과 CuPy 커널은 공격적 패스트 매스와 온칩 공유 메모리(SRAM) 타일링을 기본 활용합니다. v2에서는 C# ILGPU 컨텍스트에 <code>Optimize(OptimizationLevel.O2)</code>와 <code>Math(MathMode.Fast)</code>를 활성화하고, <code>2B_conv2d_5x5_4k</code>에 <strong>16&times;16 스레드 블록이 20&times;20 할로 타일을 <code>SharedMemory.Allocate1D&lt;float&gt;(400)</code>에 적재한 뒤 <code>Group.Barrier()</code>로 동기화해 연산하는 명시적 타일 커널</strong>을 추가합니다. 25회 반복되는 글로벌 메모리 읽기를 타일당 1.56회 수준(400 / 256)으로 약 16배 절감합니다.</p>
+
+  <h3>4.3 GPU L2 캐시 플러시 및 <code>torch.cuda.Event</code> 디바이스 타이밍</h3>
+  <p>RTX 4090(Ada Lovelace)은 72 MB의 대용량 L2 캐시를 탑재하고 있어, 64 MB 4K 이미지(<code>2B</code>)나 200 MB 옵션 배열(<code>2A</code>)을 연속 실행하면 두 번째 반복부터 L2 캐시 잔존 효과가 개입합니다. PyTorch CUDA 가이드(<a href="https://docs.pytorch.org/docs/stable/notes/cuda.html">[3]</a>)와 Triton <code>do_bench</code>(<a href="https://triton-lang.org/main/python-api/generated/triton.testing.do_bench.html">[5]</a>) 표준에 따라, Track 2의 매 반복 실행 직전에 <strong>256 MB GPU 더미 버퍼를 덮어써 L2 캐시를 비우는 단계</strong>를 Python과 C# 양쪽에 동일 적용합니다. 아울러 Python Track 2에서는 <code>torch.cuda.Event(enable_timing=True)</code> 기반 순수 GPU 스트림 경과 시간도 함께 기록합니다.</p>
+
+  <h3>4.4 TF32 잠금과 SDPA(FlashAttention) 양측 공정 도입</h3>
+  <p>RTX 4090에서 TF32 허용 여부는 FP32 행렬곱 성능을 크게 바꿉니다(<a href="https://docs.pytorch.org/docs/stable/notes/cuda.html">[3]</a>). v2의 Track 5에서는 <strong>5A(동조건 Eager FP32)</strong>에서 Python과 C# 양쪽 모두 <code>allow_tf32 = False</code>로 강제해 순수 IEEE FP32 Eager 성능을 대조하고, <strong>5B(실전 풀파워)</strong>에서는 양쪽 모두 <code>allow_tf32 = True</code> 및 <code>scaled_dot_product_attention(is_causal=True)</code>(<a href="https://docs.pytorch.org/docs/stable/generated/torch.nn.functional.scaled_dot_product_attention.html">[4]</a>)를 적용해 Python의 <code>torch.compile + BF16 AMP + fused AdamW</code> 생태계 우위를 정확히 분리 계측합니다.</p>
+
+  <h3>4.5 CPU 캐시 블로킹 및 Python 3.14 Free-Threading(PEP 779) 맥락</h3>
+  <p>Python 3.14는 PEP 779를 통해 Free-Threaded 빌드(<code>python3.14t</code>)를 공식 지원 단계로 끌어올렸으나(<a href="https://peps.python.org/pep-0779/">[8]</a>), RunPod의 기본 PyTorch CUDA 컨테이너는 여전히 표준 GIL CPython을 배포합니다. 반면 .NET 11(<a href="https://learn.microsoft.com/en-us/dotnet/core/whats-new/dotnet-11/overview">[9]</a>)은 네이티브 멀티스레딩 + <code>Span&lt;T&gt;</code> + <code>TensorPrimitives</code>(<a href="https://learn.microsoft.com/en-us/dotnet/api/system.numerics.tensors.tensorprimitives">[10]</a>)로 캐시 블로킹을 직접 구현할 수 있습니다. v2의 Track 1에서는 C# <code>1C</code>에 코퍼스를 4,096개 단위 블록으로 나눠 32개 쿼리를 한꺼번에 처리하는 <strong>Cache-Blocked <code>TensorPrimitives</code></strong> 구현을 추가해 200k&times;768 풀스케일에서 DRAM 트래픽을 대폭 절감합니다.</p>
+
+  <div class="callout">
+    <strong>예상 RunPod 추가 소요 시간 및 예산 영향:</strong>
+    v2 보강 항목(L2 캐시 플러시, ILGPU Shared-Memory 타일 커널, ORT IoBinding, Cache-Blocked CPU RAG, SDPA 5B)을 모두 추가해도 전체 풀런 추가 시간은 약 <strong>+2~3분</strong>에 불과합니다. RTX 4090 Community Cloud(~$0.34/hr) 기준 1회 풀런 총비용은 여전히 <strong>~$0.20 (약 300원 미만)</strong>입니다.
+  </div>
+
+  <h2>5. 검증된 출처 목록 (Sources)</h2>
+  <ol class="sources">
+    <li><strong>ONNX Runtime Official Docs — I/O Binding Performance Tuning:</strong> <a href="https://onnxruntime.ai/docs/performance/tune-performance/iobinding.html">https://onnxruntime.ai/docs/performance/tune-performance/iobinding.html</a></li>
+    <li><strong>ONNX Runtime C# API Reference — <code>OrtIoBinding</code>:</strong> <a href="https://onnxruntime.ai/docs/api/csharp/api/Microsoft.ML.OnnxRuntime.OrtIoBinding.html">https://onnxruntime.ai/docs/api/csharp/api/Microsoft.ML.OnnxRuntime.OrtIoBinding.html</a></li>
+    <li><strong>PyTorch Official Documentation — CUDA Semantics (<code>cuda.Event</code>, TF32, Async):</strong> <a href="https://docs.pytorch.org/docs/stable/notes/cuda.html">https://docs.pytorch.org/docs/stable/notes/cuda.html</a></li>
+    <li><strong>PyTorch Official Documentation — <code>scaled_dot_product_attention</code>:</strong> <a href="https://docs.pytorch.org/docs/stable/generated/torch.nn.functional.scaled_dot_product_attention.html">https://docs.pytorch.org/docs/stable/generated/torch.nn.functional.scaled_dot_product_attention.html</a></li>
+    <li><strong>OpenAI Triton Official API — <code>triton.testing.do_bench</code>:</strong> <a href="https://triton-lang.org/main/python-api/generated/triton.testing.do_bench.html">https://triton-lang.org/main/python-api/generated/triton.testing.do_bench.html</a></li>
+    <li><strong>ILGPU Official Repository (v1.5.3 PTX Compiler &amp; SharedMemory):</strong> <a href="https://github.com/m4rs-mt/ILGPU">https://github.com/m4rs-mt/ILGPU</a></li>
+    <li><strong>TorchSharp Official Repository (v0.107.0 / LibTorch 2.10.0 CUDA 12.8):</strong> <a href="https://github.com/dotnet/TorchSharp">https://github.com/dotnet/TorchSharp</a></li>
+    <li><strong>Python Enhancement Proposal PEP 779 — Criteria for Supported Status for Free-Threaded Python:</strong> <a href="https://peps.python.org/pep-0779/">https://peps.python.org/pep-0779/</a></li>
+    <li><strong>Microsoft Learn — What's New in .NET 11:</strong> <a href="https://learn.microsoft.com/en-us/dotnet/core/whats-new/dotnet-11/overview">https://learn.microsoft.com/en-us/dotnet/core/whats-new/dotnet-11/overview</a></li>
+    <li><strong>Microsoft Learn — <code>System.Numerics.Tensors.TensorPrimitives</code> API:</strong> <a href="https://learn.microsoft.com/en-us/dotnet/api/system.numerics.tensors.tensorprimitives">https://learn.microsoft.com/en-us/dotnet/api/system.numerics.tensors.tensorprimitives</a></li>
+    <li><strong>How Fast is C#? (Benchmark Reference Methodology):</strong> <a href="https://devmobasa.github.io/how-fast-is-csharp/">https://devmobasa.github.io/how-fast-is-csharp/</a></li>
+  </ol>
+</main>
+</body>
+</html>

@@ -1,0 +1,238 @@
+{
+  "meta": {
+    "python_version": "3.12.3",
+    "platform": "Linux-6.8.0-138-generic-x86_64-with-glibc2.39",
+    "cpu_count": 128,
+    "gpu": "NVIDIA GeForce RTX 4090",
+    "bs_options": 10000000,
+    "conv_shape": [
+      4096,
+      4096
+    ],
+    "rag_shape": [
+      200000,
+      768
+    ]
+  },
+  "records": [
+    {
+      "track": "Track2_GPU_Kernel",
+      "workload": "2A_black_scholes_10M",
+      "language": "Python",
+      "implementation": "Python PyTorch Eager CUDA",
+      "median_ms": 5.341,
+      "mean_ms": 5.366,
+      "p95_ms": 5.354,
+      "min_ms": 5.335,
+      "cold_start_ms": 5.309,
+      "throughput_value": 1872255206.76,
+      "throughput_unit": "opts/s",
+      "peak_ram_mb": 1197.1,
+      "peak_vram_mb": 952.2,
+      "checksum": "mean=26.67290",
+      "notes": "",
+      "extra": {
+        "wall_median_ms": 5.357,
+        "timing_source": "cuda.Event"
+      }
+    },
+    {
+      "track": "Track2_GPU_Kernel",
+      "workload": "2A_black_scholes_10M",
+      "language": "Python",
+      "implementation": "Python PyTorch torch.compile",
+      "median_ms": 0.348,
+      "mean_ms": 0.349,
+      "p95_ms": 0.354,
+      "min_ms": 0.346,
+      "cold_start_ms": 0.342,
+      "throughput_value": 28722426581.52,
+      "throughput_unit": "opts/s",
+      "peak_ram_mb": 1337.8,
+      "peak_vram_mb": 523.0,
+      "checksum": "mean=26.67290",
+      "notes": "Steady-state after compile; L2 flushed + cuda.Event",
+      "extra": {
+        "wall_median_ms": 0.363,
+        "timing_source": "cuda.Event"
+      }
+    },
+    {
+      "track": "Track2_GPU_Kernel",
+      "workload": "2A_black_scholes_10M",
+      "language": "Python",
+      "implementation": "Python Triton Custom Kernel",
+      "median_ms": 0.326,
+      "mean_ms": 0.326,
+      "p95_ms": 0.332,
+      "min_ms": 0.324,
+      "cold_start_ms": 0.314,
+      "throughput_value": 30709512019.38,
+      "throughput_unit": "opts/s",
+      "peak_ram_mb": 1346.0,
+      "peak_vram_mb": 484.9,
+      "checksum": "mean=26.67290",
+      "notes": "",
+      "extra": {
+        "wall_median_ms": 0.341,
+        "timing_source": "cuda.Event"
+      }
+    },
+    {
+      "track": "Track2_GPU_Kernel",
+      "workload": "2A_black_scholes_10M",
+      "language": "Python",
+      "implementation": "Python Numba CUDA Kernel",
+      "median_ms": 1.686,
+      "mean_ms": 1.691,
+      "p95_ms": 1.703,
+      "min_ms": 1.684,
+      "cold_start_ms": 1.729,
+      "throughput_value": 5930765546.84,
+      "throughput_unit": "opts/s",
+      "peak_ram_mb": 1437.7,
+      "peak_vram_mb": 0.0,
+      "checksum": "mean=26.67290",
+      "notes": "",
+      "extra": {}
+    },
+    {
+      "track": "Track2_GPU_Kernel",
+      "workload": "2A_black_scholes_10M",
+      "language": "Python",
+      "implementation": "Python CuPy RawKernel (CUDA C)",
+      "median_ms": 0.305,
+      "mean_ms": 0.312,
+      "p95_ms": 0.314,
+      "min_ms": 0.305,
+      "cold_start_ms": 0.274,
+      "throughput_value": 32758752610.42,
+      "throughput_unit": "opts/s",
+      "peak_ram_mb": 1599.0,
+      "peak_vram_mb": 0.0,
+      "checksum": "mean=26.67290",
+      "notes": "Compiled with --use_fast_math; 256MB L2 flush",
+      "extra": {}
+    },
+    {
+      "track": "Track2_GPU_Kernel",
+      "workload": "2B_conv2d_5x5_4k",
+      "language": "Python",
+      "implementation": "Python PyTorch F.conv2d (cuDNN)",
+      "median_ms": 0.362,
+      "mean_ms": 0.363,
+      "p95_ms": 0.366,
+      "min_ms": 0.36,
+      "cold_start_ms": 0.859,
+      "throughput_value": 46192135985.63,
+      "throughput_unit": "pix/s",
+      "peak_ram_mb": 1743.8,
+      "peak_vram_mb": 740.9,
+      "checksum": "mean=0.50000",
+      "notes": "",
+      "extra": {
+        "wall_median_ms": 0.376,
+        "timing_source": "cuda.Event"
+      }
+    },
+    {
+      "track": "Track2_GPU_Kernel",
+      "workload": "2B_conv2d_5x5_4k",
+      "language": "Python",
+      "implementation": "Python Triton Custom Kernel",
+      "median_ms": 0.212,
+      "mean_ms": 0.212,
+      "p95_ms": 0.214,
+      "min_ms": 0.21,
+      "cold_start_ms": 0.204,
+      "throughput_value": 78995242812.33,
+      "throughput_unit": "pix/s",
+      "peak_ram_mb": 1753.8,
+      "peak_vram_mb": 676.9,
+      "checksum": "mean=0.50000",
+      "notes": "",
+      "extra": {
+        "wall_median_ms": 0.225,
+        "timing_source": "cuda.Event"
+      }
+    },
+    {
+      "track": "Track2_GPU_Kernel",
+      "workload": "2B_conv2d_5x5_4k",
+      "language": "Python",
+      "implementation": "Python Numba CUDA Kernel",
+      "median_ms": 1.565,
+      "mean_ms": 1.566,
+      "p95_ms": 1.572,
+      "min_ms": 1.562,
+      "cold_start_ms": 1.67,
+      "throughput_value": 10701991883.14,
+      "throughput_unit": "pix/s",
+      "peak_ram_mb": 1831.5,
+      "peak_vram_mb": 0.0,
+      "checksum": "mean=0.50000",
+      "notes": "",
+      "extra": {}
+    },
+    {
+      "track": "Track2_GPU_Kernel",
+      "workload": "2B_conv2d_5x5_4k",
+      "language": "Python",
+      "implementation": "Python CuPy RawKernel (CUDA C)",
+      "median_ms": 0.181,
+      "mean_ms": 0.181,
+      "p95_ms": 0.182,
+      "min_ms": 0.18,
+      "cold_start_ms": 0.161,
+      "throughput_value": 92484330577.52,
+      "throughput_unit": "pix/s",
+      "peak_ram_mb": 1831.5,
+      "peak_vram_mb": 0.0,
+      "checksum": "mean=0.50000",
+      "notes": "",
+      "extra": {}
+    },
+    {
+      "track": "Track2_GPU_Kernel",
+      "workload": "2C_gpu_rag_cosine_200kx768",
+      "language": "Python",
+      "implementation": "Python PyTorch cuBLAS GEMM",
+      "median_ms": 0.788,
+      "mean_ms": 0.788,
+      "p95_ms": 0.792,
+      "min_ms": 0.783,
+      "cold_start_ms": 0.856,
+      "throughput_value": 8116883283.58,
+      "throughput_unit": "dots/s",
+      "peak_ram_mb": 2938.1,
+      "peak_vram_mb": 1319.9,
+      "checksum": "top1_idx=3313058,top1_sum=5.1648",
+      "notes": "",
+      "extra": {
+        "wall_median_ms": 0.803,
+        "timing_source": "cuda.Event"
+      }
+    },
+    {
+      "track": "Track2_GPU_Kernel",
+      "workload": "2C_gpu_rag_cosine_200kx768",
+      "language": "Python",
+      "implementation": "Python Triton Custom Kernel",
+      "median_ms": 20.76,
+      "mean_ms": 20.766,
+      "p95_ms": 20.769,
+      "min_ms": 20.755,
+      "cold_start_ms": 20.735,
+      "throughput_value": 308291816.67,
+      "throughput_unit": "dots/s",
+      "peak_ram_mb": 2938.1,
+      "peak_vram_mb": 1319.9,
+      "checksum": "top1_idx=3313058,top1_sum=5.1648",
+      "notes": "",
+      "extra": {
+        "wall_median_ms": 20.776,
+        "timing_source": "cuda.Event"
+      }
+    }
+  ]
+}

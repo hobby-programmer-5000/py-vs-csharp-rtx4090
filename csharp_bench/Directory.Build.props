@@ -1,0 +1,14 @@
+<Project>
+  <PropertyGroup>
+    <!-- Defaults to net9.0 so local Windows verification works on .NET 9 SDK;
+         RunPod setup.sh/run_all.sh passes -p:BenchTfm=net11.0 or net10.0 automatically. -->
+    <BenchTfm Condition="'$(BenchTfm)' == ''">net9.0</BenchTfm>
+    <TargetFramework>$(BenchTfm)</TargetFramework>
+    <LangVersion>latest</LangVersion>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <TieredPGO>true</TieredPGO>
+    <ServerGarbageCollection>true</ServerGarbageCollection>
+  </PropertyGroup>
+</Project>

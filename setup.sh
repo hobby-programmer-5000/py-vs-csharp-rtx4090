@@ -23,17 +23,18 @@ export DOTNET_ROOT="${HOME}/.dotnet"
 export PATH="${DOTNET_ROOT}:${DOTNET_ROOT}/tools:${PATH}"
 
 if ! command -v dotnet >/dev/null 2>&1; then
-    curl -sSL https://dot.net/v1/dotnet-install.sh -o /tmp/dotnet-install.sh
-    chmod +x /tmp/dotnet-install.sh
-    if /tmp/dotnet-install.sh --channel 11.0 --install-dir "${DOTNET_ROOT}"; then
+    # Private temp file instead of a fixed /tmp name; -f stops on an HTTP error instead of running the error page.
+    dotnet_install="$(mktemp)"
+    curl -fsSL https://dot.net/v1/dotnet-install.sh -o "${dotnet_install}"
+    if bash "${dotnet_install}" --channel 11.0 --install-dir "${DOTNET_ROOT}"; then
         echo "Installed .NET 11.0 SDK"
-    elif /tmp/dotnet-install.sh --channel 10.0 --install-dir "${DOTNET_ROOT}"; then
+    elif bash "${dotnet_install}" --channel 10.0 --install-dir "${DOTNET_ROOT}"; then
         echo "Installed .NET 10.0 LTS SDK"
     else
-        /tmp/dotnet-install.sh --channel 9.0 --install-dir "${DOTNET_ROOT}"
+        bash "${dotnet_install}" --channel 9.0 --install-dir "${DOTNET_ROOT}"
         echo "Installed .NET 9.0 SDK"
     fi
-    rm -f /tmp/dotnet-install.sh
+    rm -f "${dotnet_install}"
 fi
 dotnet --info | head -n 20
 
